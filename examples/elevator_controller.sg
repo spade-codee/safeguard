@@ -1,0 +1,49 @@
+// elevator_controller.sg - the deadlock-detection demo.
+//
+// 6 states: Idle -> MovingUp -> MovingDown -> DoorOpening -> DoorOpen -> DoorClosing.
+// DoorClosing intentionally has no transition back to Idle - it forms a
+// strongly-connected component with no path back to the initial state.
+// Safeguard catches this with SG009 via Tarjan's SCC.
+
+sensor floor_request:  bool
+sensor at_target:      bool
+sensor door_obstacle:  bool
+
+actuator move_up()
+actuator move_down()
+actuator open_door()
+actuator close_door()
+
+state_machine Elevator {
+
+  initial state Idle {
+    on RequestUp   -> MovingUp
+    on RequestDown -> MovingDown
+  }
+
+  state MovingUp {
+    on ArriveAtFloor -> DoorOpening
+  }
+
+  state MovingDown {
+    on ArriveAtFloor -> DoorOpening
+  }
+
+  state DoorOpening {
+    on DoorFullyOpen -> DoorOpen
+    entry { do open_door() }
+  }
+
+  state DoorOpen {
+    on PassengerLoadComplete -> DoorClosing
+  }
+
+  // INTENTIONAL DEADLOCK: DoorClosing has no transition back to Idle.
+  // The only way out is DoorObstructed which loops back to DoorOpen,
+  // and DoorOpen only goes to DoorClosing. Safeguard catches this with
+  // SG009 - {DoorClosing, DoorOpen} forms an SCC with no path to Idle.
+  state DoorClosing {
+    on DoorObstructed -> DoorOpen
+    entry { do close_door() }
+  }
+}

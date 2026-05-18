@@ -1,0 +1,82 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: header
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#ifndef SAFEGUARD_FSM_H
+#define SAFEGUARD_FSM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The firmware must provide this header before compilation,
+ * declaring any user-defined sensor / actuator type used
+ * below (e.g. typedef double speed_kph;).
+ */
+#include "safeguard_user_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Built-in type mappings: `bool` → C99 `bool`,
+ * `string` → `const char *`. Anything else passes through
+ * verbatim and must be declared in safeguard_user_types.h. */
+
+/* ─── Sensor getters (firmware-provided) ───────────────── */
+extern bool sg_sensor_floor_request(void);
+extern bool sg_sensor_at_target(void);
+extern bool sg_sensor_door_obstacle(void);
+
+/* ─── Actuators (firmware-provided) ────────────────────── */
+extern void move_up(void);
+extern void move_down(void);
+extern void open_door(void);
+extern void close_door(void);
+
+/* ─── Fault hook (firmware-provided) ───────────────────── */
+/* Called when an event arrives in a state that does not
+ * handle it. Strings are static literals owned by the
+ * generated source; the firmware may log, latch, reset, or
+ * route to a safe mode as appropriate.
+ */
+extern void safeguard_unhandled_event(
+    const char *machine,
+    const char *state,
+    const char *event);
+
+/* ─── Machine: Elevator ─────────────────────────────────── */
+
+typedef enum {
+    SG_ELEVATOR_STATE_IDLE,  /* initial */
+    SG_ELEVATOR_STATE_MOVING_UP,
+    SG_ELEVATOR_STATE_MOVING_DOWN,
+    SG_ELEVATOR_STATE_DOOR_OPENING,
+    SG_ELEVATOR_STATE_DOOR_OPEN,
+    SG_ELEVATOR_STATE_DOOR_CLOSING,
+} sg_elevator_state_t;
+
+typedef enum {
+    SG_ELEVATOR_EVENT_ARRIVE_AT_FLOOR,
+    SG_ELEVATOR_EVENT_DOOR_FULLY_OPEN,
+    SG_ELEVATOR_EVENT_DOOR_OBSTRUCTED,
+    SG_ELEVATOR_EVENT_PASSENGER_LOAD_COMPLETE,
+    SG_ELEVATOR_EVENT_REQUEST_DOWN,
+    SG_ELEVATOR_EVENT_REQUEST_UP,
+} sg_elevator_event_t;
+
+typedef struct {
+    sg_elevator_state_t state;
+} sg_elevator_context_t;
+
+void sg_elevator_init(sg_elevator_context_t *ctx);
+void sg_elevator_dispatch(sg_elevator_context_t *ctx, sg_elevator_event_t event);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SAFEGUARD_FSM_H */

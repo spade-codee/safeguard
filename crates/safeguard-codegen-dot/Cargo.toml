@@ -1,0 +1,16 @@
+[package]
+name        = "safeguard-codegen-dot"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "Graphviz DOT backend for Safeguard — emits state diagrams"
+repository.workspace  = true
+
+[dependencies]
+safeguard-ir     = { workspace = true }
+safeguard-parser = { workspace = true }
+
+[lints]
+workspace = true

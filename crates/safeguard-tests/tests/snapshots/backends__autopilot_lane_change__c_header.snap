@@ -1,0 +1,86 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: header
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#ifndef SAFEGUARD_FSM_H
+#define SAFEGUARD_FSM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The firmware must provide this header before compilation,
+ * declaring any user-defined sensor / actuator type used
+ * below (e.g. typedef double speed_kph;).
+ */
+#include "safeguard_user_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Built-in type mappings: `bool` → C99 `bool`,
+ * `string` → `const char *`. Anything else passes through
+ * verbatim and must be declared in safeguard_user_types.h. */
+
+/* ─── Sensor getters (firmware-provided) ───────────────── */
+extern bool sg_sensor_blinker_on(void);
+extern speed_kph sg_sensor_speed(void);
+extern bool sg_sensor_blind_spot_clear(void);
+extern bool sg_sensor_gap_sufficient(void);
+extern bool sg_sensor_steering_active(void);
+extern bool sg_sensor_emergency_brake(void);
+extern bool sg_sensor_lane_change_complete(void);
+
+/* ─── Actuators (firmware-provided) ────────────────────── */
+extern void set_blinker(bool on);
+extern void engage_steering(void);
+extern void disengage_steering(void);
+extern void alert_driver(const char * msg);
+
+/* ─── Fault hook (firmware-provided) ───────────────────── */
+/* Called when an event arrives in a state that does not
+ * handle it. Strings are static literals owned by the
+ * generated source; the firmware may log, latch, reset, or
+ * route to a safe mode as appropriate.
+ */
+extern void safeguard_unhandled_event(
+    const char *machine,
+    const char *state,
+    const char *event);
+
+/* ─── Machine: LaneChange ─────────────────────────────────── */
+
+typedef enum {
+    SG_LANE_CHANGE_STATE_IDLE,  /* initial */
+    SG_LANE_CHANGE_STATE_SIGNALLING,
+    SG_LANE_CHANGE_STATE_CHECKING,
+    SG_LANE_CHANGE_STATE_EXECUTING,
+} sg_lane_change_state_t;
+
+typedef enum {
+    SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT,
+    SG_LANE_CHANGE_EVENT_DRIVER_CANCEL,
+    SG_LANE_CHANGE_EVENT_DRIVER_REQUEST_LANE_CHANGE,
+    SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE,
+    SG_LANE_CHANGE_EVENT_GAP_CLEAR,
+    SG_LANE_CHANGE_EVENT_GAP_NOT_CLEAR,
+    SG_LANE_CHANGE_EVENT_LANE_CHANGE_COMPLETE,
+    SG_LANE_CHANGE_EVENT_POWER_LOSS,
+} sg_lane_change_event_t;
+
+typedef struct {
+    sg_lane_change_state_t state;
+} sg_lane_change_context_t;
+
+void sg_lane_change_init(sg_lane_change_context_t *ctx);
+void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SAFEGUARD_FSM_H */

@@ -1,0 +1,80 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: header
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#ifndef SAFEGUARD_FSM_H
+#define SAFEGUARD_FSM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The firmware must provide this header before compilation,
+ * declaring any user-defined sensor / actuator type used
+ * below (e.g. typedef double speed_kph;).
+ */
+#include "safeguard_user_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Built-in type mappings: `bool` → C99 `bool`,
+ * `string` → `const char *`. Anything else passes through
+ * verbatim and must be declared in safeguard_user_types.h. */
+
+/* ─── Sensor getters (firmware-provided) ───────────────── */
+extern pressure_pa sg_sensor_engine_pressure(void);
+extern altitude_m sg_sensor_altitude(void);
+extern bool sg_sensor_abort_armed(void);
+
+/* ─── Actuators (firmware-provided) ────────────────────── */
+extern void fire_escape_motor(void);
+extern void vent_propellant(void);
+extern void notify_ground(const char * msg);
+
+/* ─── Fault hook (firmware-provided) ───────────────────── */
+/* Called when an event arrives in a state that does not
+ * handle it. Strings are static literals owned by the
+ * generated source; the firmware may log, latch, reset, or
+ * route to a safe mode as appropriate.
+ */
+extern void safeguard_unhandled_event(
+    const char *machine,
+    const char *state,
+    const char *event);
+
+/* ─── Machine: RocketAbort ─────────────────────────────────── */
+
+typedef enum {
+    SG_ROCKET_ABORT_STATE_NOMINAL,  /* initial */
+    SG_ROCKET_ABORT_STATE_COUNTDOWN,
+    SG_ROCKET_ABORT_STATE_IGNITION,
+    SG_ROCKET_ABORT_STATE_FLIGHT,
+    SG_ROCKET_ABORT_STATE_SAFE_ABORT,
+} sg_rocket_abort_state_t;
+
+typedef enum {
+    SG_ROCKET_ABORT_EVENT_ABORT_COMMAND,
+    SG_ROCKET_ABORT_EVENT_IGNITE,
+    SG_ROCKET_ABORT_EVENT_LIFT_OFF,
+    SG_ROCKET_ABORT_EVENT_RECOVERED,
+    SG_ROCKET_ABORT_EVENT_STAGE1_SEP,
+    SG_ROCKET_ABORT_EVENT_START_COUNTDOWN,
+} sg_rocket_abort_event_t;
+
+typedef struct {
+    sg_rocket_abort_state_t state;
+} sg_rocket_abort_context_t;
+
+void sg_rocket_abort_init(sg_rocket_abort_context_t *ctx);
+void sg_rocket_abort_dispatch(sg_rocket_abort_context_t *ctx, sg_rocket_abort_event_t event);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SAFEGUARD_FSM_H */

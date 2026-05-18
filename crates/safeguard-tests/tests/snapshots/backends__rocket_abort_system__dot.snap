@@ -1,0 +1,30 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: dot
+---
+digraph Safeguard {
+  rankdir=LR;
+  compound=true;
+  node [fontname="Helvetica"];
+  edge [fontname="Helvetica", fontsize=10];
+  subgraph cluster_m0 {
+    label = "RocketAbort";
+    style = rounded;
+    color = "#94a3b8";
+    m0__start [shape=point, width=0.15, color="#22c55e"];
+    m0_s0 [label="Nominal", shape=doublecircle, style=filled, fillcolor="#dcfce7"];
+    m0_s1 [label="Countdown", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s2 [label="Ignition", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s3 [label="Flight", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s4 [label="SafeAbort", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0__start -> m0_s0;
+    m0_s0 -> m0_s1 [label="StartCountdown", style=solid];
+    m0_s0 -> m0_s4 [label="AbortCommand", style=solid];
+    m0_s1 -> m0_s2 [label="Ignite", style=solid];
+    m0_s1 -> m0_s4 [label="AbortCommand", style=solid];
+    m0_s2 -> m0_s3 [label="LiftOff", style=solid];
+    m0_s2 -> m0_s4 [label="AbortCommand", style=solid];
+    m0_s3 -> m0_s3 [label="Stage1Sep", style=solid];
+    m0_s4 -> m0_s0 [label="Recovered", style=solid];
+  }
+}

@@ -1,0 +1,124 @@
+---
+source: crates/safeguard-parser/tests/snapshots.rs
+expression: program
+---
+Program {
+    sensors: [
+        SensorDecl {
+            name: Spanned {
+                value: "pedestrian_waiting",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+    ],
+    actuators: [],
+    machines: [
+        StateMachine {
+            name: Spanned {
+                value: "TrafficLight",
+                span: [SPAN],
+            },
+            states: [
+                State {
+                    name: Spanned {
+                        value: "Red",
+                        span: [SPAN],
+                    },
+                    is_initial: true,
+                    initial_kw_span: Some(
+                        [SPAN],
+                    ),
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Timer",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Green",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Green",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Timer",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Yellow",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Yellow",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Timer",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Red",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+            ],
+            globals: [],
+            span: [SPAN],
+        },
+    ],
+}

@@ -1,0 +1,303 @@
+---
+source: crates/safeguard-parser/tests/snapshots.rs
+expression: program
+---
+Program {
+    sensors: [
+        SensorDecl {
+            name: Spanned {
+                value: "floor_request",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "at_target",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "door_obstacle",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+    ],
+    actuators: [
+        ActuatorDecl {
+            name: Spanned {
+                value: "move_up",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "move_down",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "open_door",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "close_door",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+    ],
+    machines: [
+        StateMachine {
+            name: Spanned {
+                value: "Elevator",
+                span: [SPAN],
+            },
+            states: [
+                State {
+                    name: Spanned {
+                        value: "Idle",
+                        span: [SPAN],
+                    },
+                    is_initial: true,
+                    initial_kw_span: Some(
+                        [SPAN],
+                    ),
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "RequestUp",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "MovingUp",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "RequestDown",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "MovingDown",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "MovingUp",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "ArriveAtFloor",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "DoorOpening",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "MovingDown",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "ArriveAtFloor",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "DoorOpening",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "DoorOpening",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "DoorFullyOpen",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "DoorOpen",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "open_door",
+                                span: [SPAN],
+                            },
+                            args: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "DoorOpen",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "PassengerLoadComplete",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "DoorClosing",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "DoorClosing",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "DoorObstructed",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "DoorOpen",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "close_door",
+                                span: [SPAN],
+                            },
+                            args: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+            ],
+            globals: [],
+            span: [SPAN],
+        },
+    ],
+}

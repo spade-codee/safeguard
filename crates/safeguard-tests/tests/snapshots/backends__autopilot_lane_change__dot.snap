@@ -1,0 +1,35 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: dot
+---
+digraph Safeguard {
+  rankdir=LR;
+  compound=true;
+  node [fontname="Helvetica"];
+  edge [fontname="Helvetica", fontsize=10];
+  subgraph cluster_m0 {
+    label = "LaneChange";
+    style = rounded;
+    color = "#94a3b8";
+    m0__start [shape=point, width=0.15, color="#22c55e"];
+    m0_s0 [label="Idle", shape=doublecircle, style=filled, fillcolor="#dcfce7"];
+    m0_s1 [label="Signalling", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s2 [label="Checking", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s3 [label="Executing", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0__start -> m0_s0;
+    m0_s0 -> m0_s1 [label="DriverRequestLaneChange", style=solid];
+    m0_s0 -> m0_s0 [label="EmergencyBrake", style=solid];
+    m0_s0 -> m0_s0 [label="PowerLoss", style=dashed];
+    m0_s1 -> m0_s2 [label="BlinkerTimeout(duration)", style=solid];
+    m0_s1 -> m0_s0 [label="DriverCancel", style=solid];
+    m0_s1 -> m0_s0 [label="EmergencyBrake", style=solid];
+    m0_s1 -> m0_s0 [label="PowerLoss", style=dashed];
+    m0_s2 -> m0_s3 [label="GapClear [blind_spot_clear && gap_sufficient]", style=solid];
+    m0_s2 -> m0_s1 [label="GapNotClear", style=solid];
+    m0_s2 -> m0_s0 [label="EmergencyBrake", style=solid];
+    m0_s2 -> m0_s0 [label="PowerLoss", style=dashed];
+    m0_s3 -> m0_s0 [label="LaneChangeComplete", style=solid];
+    m0_s3 -> m0_s0 [label="EmergencyBrake", style=solid];
+    m0_s3 -> m0_s0 [label="PowerLoss", style=dashed];
+  }
+}

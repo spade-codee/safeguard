@@ -1,0 +1,60 @@
+// rocket_abort_system.sg - the SpaceX demo.
+//
+// 5 states: Nominal -> Countdown -> Ignition -> Flight -> SafeAbort.
+// Every state must handle AbortCommand and route to SafeAbort.
+// **One state (Flight) intentionally omits AbortCommand** so the compiler
+// catches the missing handler with SG001 and prints a diff-style
+// suggested fix. This is the headline failure mode the README cites.
+
+sensor engine_pressure:  pressure_pa
+sensor altitude:         altitude_m
+sensor abort_armed:      bool
+
+actuator fire_escape_motor()
+actuator vent_propellant()
+actuator notify_ground(msg: string)
+
+state_machine RocketAbort {
+
+  initial state Nominal {
+    on StartCountdown -> Countdown
+    on AbortCommand   -> SafeAbort {
+      do notify_ground("Abort from Nominal")
+    }
+  }
+
+  state Countdown {
+    requires {
+      engine_pressure: 0.0..1000000.0 pressure_pa
+    }
+    on Ignite       -> Ignition
+    on AbortCommand -> SafeAbort {
+      do vent_propellant()
+      do notify_ground("Abort during countdown")
+    }
+  }
+
+  state Ignition {
+    requires {
+      engine_pressure: 1000000.0..10000000.0 pressure_pa
+    }
+    on LiftOff      -> Flight
+    on AbortCommand -> SafeAbort {
+      do fire_escape_motor()
+      do notify_ground("Abort at ignition")
+    }
+  }
+
+  state Flight {
+    requires {
+      altitude: 0.0..400000.0 altitude_m
+    }
+    on Stage1Sep -> Flight
+    // INTENTIONALLY MISSING: on AbortCommand -> SafeAbort
+    // Safeguard catches this with SG001 + a diff suggestion.
+  }
+
+  state SafeAbort {
+    on Recovered -> Nominal
+  }
+}

@@ -1,0 +1,66 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: header
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#ifndef SAFEGUARD_FSM_H
+#define SAFEGUARD_FSM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The firmware must provide this header before compilation,
+ * declaring any user-defined sensor / actuator type used
+ * below (e.g. typedef double speed_kph;).
+ */
+#include "safeguard_user_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Built-in type mappings: `bool` → C99 `bool`,
+ * `string` → `const char *`. Anything else passes through
+ * verbatim and must be declared in safeguard_user_types.h. */
+
+/* ─── Sensor getters (firmware-provided) ───────────────── */
+extern bool sg_sensor_pedestrian_waiting(void);
+
+/* ─── Fault hook (firmware-provided) ───────────────────── */
+/* Called when an event arrives in a state that does not
+ * handle it. Strings are static literals owned by the
+ * generated source; the firmware may log, latch, reset, or
+ * route to a safe mode as appropriate.
+ */
+extern void safeguard_unhandled_event(
+    const char *machine,
+    const char *state,
+    const char *event);
+
+/* ─── Machine: TrafficLight ─────────────────────────────────── */
+
+typedef enum {
+    SG_TRAFFIC_LIGHT_STATE_RED,  /* initial */
+    SG_TRAFFIC_LIGHT_STATE_GREEN,
+    SG_TRAFFIC_LIGHT_STATE_YELLOW,
+} sg_traffic_light_state_t;
+
+typedef enum {
+    SG_TRAFFIC_LIGHT_EVENT_TIMER,
+} sg_traffic_light_event_t;
+
+typedef struct {
+    sg_traffic_light_state_t state;
+} sg_traffic_light_context_t;
+
+void sg_traffic_light_init(sg_traffic_light_context_t *ctx);
+void sg_traffic_light_dispatch(sg_traffic_light_context_t *ctx, sg_traffic_light_event_t event);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SAFEGUARD_FSM_H */

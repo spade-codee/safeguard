@@ -1,0 +1,105 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: source
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#include "safeguard_fsm.h"
+
+/* ─── Machine: Elevator ─── */
+
+static const char *sg_elevator_event_name(sg_elevator_event_t event) {
+    switch (event) {
+        case SG_ELEVATOR_EVENT_ARRIVE_AT_FLOOR: return "ArriveAtFloor";
+        case SG_ELEVATOR_EVENT_DOOR_FULLY_OPEN: return "DoorFullyOpen";
+        case SG_ELEVATOR_EVENT_DOOR_OBSTRUCTED: return "DoorObstructed";
+        case SG_ELEVATOR_EVENT_PASSENGER_LOAD_COMPLETE: return "PassengerLoadComplete";
+        case SG_ELEVATOR_EVENT_REQUEST_DOWN: return "RequestDown";
+        case SG_ELEVATOR_EVENT_REQUEST_UP: return "RequestUp";
+    }
+    return "?";
+}
+
+void sg_elevator_init(sg_elevator_context_t *ctx) {
+    ctx->state = SG_ELEVATOR_STATE_IDLE;
+}
+
+void sg_elevator_dispatch(sg_elevator_context_t *ctx, sg_elevator_event_t event) {
+    switch (ctx->state) {
+        case SG_ELEVATOR_STATE_IDLE: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_REQUEST_UP: {
+                    ctx->state = SG_ELEVATOR_STATE_MOVING_UP;
+                    return;
+                }
+                case SG_ELEVATOR_EVENT_REQUEST_DOWN: {
+                    ctx->state = SG_ELEVATOR_STATE_MOVING_DOWN;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "Idle", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+        case SG_ELEVATOR_STATE_MOVING_UP: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_ARRIVE_AT_FLOOR: {
+                    ctx->state = SG_ELEVATOR_STATE_DOOR_OPENING;
+                    open_door();
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "MovingUp", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+        case SG_ELEVATOR_STATE_MOVING_DOWN: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_ARRIVE_AT_FLOOR: {
+                    ctx->state = SG_ELEVATOR_STATE_DOOR_OPENING;
+                    open_door();
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "MovingDown", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+        case SG_ELEVATOR_STATE_DOOR_OPENING: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_DOOR_FULLY_OPEN: {
+                    ctx->state = SG_ELEVATOR_STATE_DOOR_OPEN;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "DoorOpening", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+        case SG_ELEVATOR_STATE_DOOR_OPEN: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_PASSENGER_LOAD_COMPLETE: {
+                    ctx->state = SG_ELEVATOR_STATE_DOOR_CLOSING;
+                    close_door();
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "DoorOpen", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+        case SG_ELEVATOR_STATE_DOOR_CLOSING: {
+            switch (event) {
+                case SG_ELEVATOR_EVENT_DOOR_OBSTRUCTED: {
+                    ctx->state = SG_ELEVATOR_STATE_DOOR_OPEN;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("Elevator", "DoorClosing", sg_elevator_event_name(event));
+                    return;
+            }
+        }
+    }
+}

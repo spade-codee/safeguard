@@ -1,0 +1,21 @@
+[package]
+name        = "safeguard-lexer"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "Lexical tokeniser for the Safeguard FSM language"
+repository.workspace  = true
+
+[dependencies]
+logos     = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# Property-style coverage of the lexer is a Step 2 deliverable; the
+# dev-dep here keeps `cargo test -p safeguard-lexer` self-contained.
+insta = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,46 @@
+[package]
+name        = "safeguard-web"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "Web dashboard for the Safeguard compiler"
+repository.workspace  = true
+
+[lib]
+name = "safeguard_web"
+path = "src/lib.rs"
+
+[[bin]]
+name = "safeguard-web"
+path = "src/main.rs"
+
+[dependencies]
+safeguard-lexer           = { workspace = true }
+safeguard-parser          = { workspace = true }
+safeguard-ir              = { workspace = true }
+safeguard-types           = { workspace = true }
+safeguard-codegen-c       = { workspace = true }
+safeguard-codegen-tlaplus = { workspace = true }
+safeguard-codegen-dot     = { workspace = true }
+
+axum               = { workspace = true }
+tokio              = { workspace = true }
+serde              = { workspace = true }
+serde_json         = { workspace = true }
+tower-http         = { workspace = true }
+thiserror          = { workspace = true }
+anyhow             = { workspace = true }
+clap               = { workspace = true }
+codespan-reporting = { workspace = true }
+
+[dev-dependencies]
+# tower::ServiceExt::oneshot lets the integration tests call the router
+# directly without binding to a port — fast, deterministic, and the
+# canonical axum testing pattern.
+tower = { version = "0.4", features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true

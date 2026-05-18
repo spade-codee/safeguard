@@ -1,0 +1,17 @@
+[package]
+name        = "safeguard-ir"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "Intermediate FSM graph representation used by the verifier and backends"
+repository.workspace  = true
+
+[dependencies]
+safeguard-parser = { workspace = true }
+petgraph         = { workspace = true }
+thiserror        = { workspace = true }
+
+[lints]
+workspace = true

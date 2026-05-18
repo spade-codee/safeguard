@@ -1,0 +1,745 @@
+---
+source: crates/safeguard-parser/tests/snapshots.rs
+expression: program
+---
+Program {
+    sensors: [
+        SensorDecl {
+            name: Spanned {
+                value: "blinker_on",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "speed",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "speed_kph",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "blind_spot_clear",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "gap_sufficient",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "steering_active",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "emergency_brake",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "lane_change_complete",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+    ],
+    actuators: [
+        ActuatorDecl {
+            name: Spanned {
+                value: "set_blinker",
+                span: [SPAN],
+            },
+            params: [
+                Param {
+                    name: Spanned {
+                        value: "on",
+                        span: [SPAN],
+                    },
+                    ty: Spanned {
+                        value: "bool",
+                        span: [SPAN],
+                    },
+                    span: [SPAN],
+                },
+            ],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "engage_steering",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "disengage_steering",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "alert_driver",
+                span: [SPAN],
+            },
+            params: [
+                Param {
+                    name: Spanned {
+                        value: "msg",
+                        span: [SPAN],
+                    },
+                    ty: Spanned {
+                        value: "string",
+                        span: [SPAN],
+                    },
+                    span: [SPAN],
+                },
+            ],
+            span: [SPAN],
+        },
+    ],
+    machines: [
+        StateMachine {
+            name: Spanned {
+                value: "LaneChange",
+                span: [SPAN],
+            },
+            states: [
+                State {
+                    name: Spanned {
+                        value: "Idle",
+                        span: [SPAN],
+                    },
+                    is_initial: true,
+                    initial_kw_span: Some(
+                        [SPAN],
+                    ),
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "speed",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        0.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        200.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "speed_kph",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "DriverRequestLaneChange",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Signalling",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "EmergencyBrake",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "disengage_steering",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "alert_driver",
+                                        span: [SPAN],
+                                    },
+                                    args: [
+                                        Lit(
+                                            Spanned {
+                                                value: Str(
+                                                    "Emergency brake in Idle",
+                                                ),
+                                                span: [SPAN],
+                                            },
+                                        ),
+                                    ],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Signalling",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "speed",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        0.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        200.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "speed_kph",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "blinker_on",
+                                span: [SPAN],
+                            },
+                            constraint: Bool(
+                                Spanned {
+                                    value: true,
+                                    span: [SPAN],
+                                },
+                            ),
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "BlinkerTimeout",
+                                span: [SPAN],
+                            },
+                            event_params: [
+                                EventParam {
+                                    name: Spanned {
+                                        value: "duration",
+                                        span: [SPAN],
+                                    },
+                                    ty: Spanned {
+                                        value: "duration_ms",
+                                        span: [SPAN],
+                                    },
+                                    guard: Some(
+                                        Binary {
+                                            op: Ge,
+                                            lhs: Ident(
+                                                Spanned {
+                                                    value: "duration",
+                                                    span: [SPAN],
+                                                },
+                                            ),
+                                            rhs: Lit(
+                                                Spanned {
+                                                    value: Int(
+                                                        500,
+                                                    ),
+                                                    span: [SPAN],
+                                                },
+                                            ),
+                                            span: [SPAN],
+                                        },
+                                    ),
+                                    span: [SPAN],
+                                },
+                            ],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Checking",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "DriverCancel",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "EmergencyBrake",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "disengage_steering",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "set_blinker",
+                                span: [SPAN],
+                            },
+                            args: [
+                                Lit(
+                                    Spanned {
+                                        value: Bool(
+                                            true,
+                                        ),
+                                        span: [SPAN],
+                                    },
+                                ),
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    exit_actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "set_blinker",
+                                span: [SPAN],
+                            },
+                            args: [
+                                Lit(
+                                    Spanned {
+                                        value: Bool(
+                                            false,
+                                        ),
+                                        span: [SPAN],
+                                    },
+                                ),
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Checking",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "speed",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        30.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        130.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "speed_kph",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "blind_spot_clear",
+                                span: [SPAN],
+                            },
+                            constraint: Bool(
+                                Spanned {
+                                    value: true,
+                                    span: [SPAN],
+                                },
+                            ),
+                            span: [SPAN],
+                        },
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "gap_sufficient",
+                                span: [SPAN],
+                            },
+                            constraint: Bool(
+                                Spanned {
+                                    value: true,
+                                    span: [SPAN],
+                                },
+                            ),
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "GapClear",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: Some(
+                                Binary {
+                                    op: And,
+                                    lhs: Ident(
+                                        Spanned {
+                                            value: "blind_spot_clear",
+                                            span: [SPAN],
+                                        },
+                                    ),
+                                    rhs: Ident(
+                                        Spanned {
+                                            value: "gap_sufficient",
+                                            span: [SPAN],
+                                        },
+                                    ),
+                                    span: [SPAN],
+                                },
+                            ),
+                            target: State(
+                                Spanned {
+                                    value: "Executing",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "GapNotClear",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Signalling",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "EmergencyBrake",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "disengage_steering",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Executing",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "speed",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        30.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        130.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "speed_kph",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "steering_active",
+                                span: [SPAN],
+                            },
+                            constraint: Bool(
+                                Spanned {
+                                    value: true,
+                                    span: [SPAN],
+                                },
+                            ),
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "LaneChangeComplete",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "disengage_steering",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "EmergencyBrake",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Idle",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "disengage_steering",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "alert_driver",
+                                        span: [SPAN],
+                                    },
+                                    args: [
+                                        Lit(
+                                            Spanned {
+                                                value: Str(
+                                                    "Emergency brake during lane change",
+                                                ),
+                                                span: [SPAN],
+                                            },
+                                        ),
+                                    ],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "engage_steering",
+                                span: [SPAN],
+                            },
+                            args: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+            ],
+            globals: [
+                EventHandler {
+                    event: Spanned {
+                        value: "PowerLoss",
+                        span: [SPAN],
+                    },
+                    event_params: [],
+                    guard: None,
+                    target: State(
+                        Spanned {
+                            value: "Idle",
+                            span: [SPAN],
+                        },
+                    ),
+                    actions: [
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "disengage_steering",
+                                span: [SPAN],
+                            },
+                            args: [],
+                            span: [SPAN],
+                        },
+                        ActionStmt {
+                            actuator: Spanned {
+                                value: "alert_driver",
+                                span: [SPAN],
+                            },
+                            args: [
+                                Lit(
+                                    Spanned {
+                                        value: Str(
+                                            "Power loss - returning to Idle",
+                                        ),
+                                        span: [SPAN],
+                                    },
+                                ),
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    span: [SPAN],
+                },
+            ],
+            span: [SPAN],
+        },
+    ],
+}

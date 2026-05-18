@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo --version)",
+      "Bash(rustc --version)",
+      "Read(//Users/michaelsunmisola/.cargo/bin/**)",
+      "Read(//usr/local/bin/**)",
+      "Read(//opt/homebrew/bin/**)",
+      "Bash(rustup --version)",
+      "Bash(brew list *)",
+      "Bash(export PATH=\"$HOME/.cargo/bin:$PATH\")",
+      "Bash(cargo check *)",
+      "Bash(cargo test *)",
+      "Bash(cargo clippy *)",
+      "Bash(INSTA_UPDATE=always cargo test -p safeguard-parser)",
+      "Bash(wait %1)",
+      "Bash(cargo build *)",
+      "Bash(~/.cargo/bin/cargo test *)",
+      "Bash(~/.cargo/bin/cargo clippy *)",
+      "Bash(~/.cargo/bin/cargo build *)",
+      "Bash(cc --version)",
+      "Bash(./target/debug/safeguard --help)",
+      "Bash(./target/debug/safeguard check *)",
+      "Bash(echo \"exit=$?\")",
+      "Bash(./target/debug/safeguard compile *)",
+      "Bash(./target/debug/safeguard dot *)",
+      "Bash(./target/debug/safeguard tla *)",
+      "Bash(INSTA_UPDATE=always cargo test -p safeguard-tests)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard --version)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard --help)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard --no-color check /Users/michaelsunmisola/Desktop/Safeguard/examples/rocket_abort_system.sg)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard --no-color check /Users/michaelsunmisola/Desktop/Safeguard/examples/autopilot_lane_change.sg)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard tla *)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard dot *)",
+      "Bash(rm -rf safeguard_readme_demo)",
+      "Bash(mkdir safeguard_readme_demo)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard compile *)",
+      "Bash(/Users/michaelsunmisola/Desktop/Safeguard/target/release/safeguard-web *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://127.0.0.1:8080/api/health)"
+    ]
+  }
+}

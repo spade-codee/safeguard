@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safeguard — verify state machines in the browser</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">▣</span>
+      <span class="brand-name">Safeguard</span>
+      <span class="brand-tag">make "unhandled condition" a compile error</span>
+    </div>
+    <div class="actions">
+      <label class="example-picker">
+        <span>example:</span>
+        <select id="example-select"></select>
+      </label>
+      <button id="compile-btn" type="button">
+        Compile <kbd class="kbd">⌘↵</kbd>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="pane pane-source" aria-label="Source">
+      <div class="pane-header">
+        <span>input.sg</span>
+        <span id="source-status" class="status">—</span>
+      </div>
+      <textarea id="source"
+                spellcheck="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"></textarea>
+    </section>
+
+    <section class="pane pane-output" aria-label="Output">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="diagnostics" role="tab">
+          Diagnostics <span class="badge" id="badge-diag">0</span>
+        </button>
+        <button class="tab" data-tab="c-header" role="tab">safeguard_fsm.h</button>
+        <button class="tab" data-tab="c-source" role="tab">safeguard_fsm.c</button>
+        <button class="tab" data-tab="tla"      role="tab">Safeguard.tla</button>
+        <button class="tab" data-tab="dot"      role="tab">Safeguard.dot</button>
+      </nav>
+      <div class="panels">
+        <pre class="panel active" data-panel="diagnostics" id="panel-diagnostics">Compile a program to see diagnostics here.</pre>
+        <pre class="panel" data-panel="c-header"  id="panel-c-header"></pre>
+        <pre class="panel" data-panel="c-source"  id="panel-c-source"></pre>
+        <pre class="panel" data-panel="tla"       id="panel-tla"></pre>
+        <pre class="panel" data-panel="dot"       id="panel-dot"></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footnote">
+    Source / parse / IR / verify / codegen — same pipeline as the
+    <code>safeguard</code> CLI. No code leaves your browser; the binary
+    is the only thing running.
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

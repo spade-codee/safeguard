@@ -1,0 +1,60 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: source
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#include "safeguard_fsm.h"
+
+/* ─── Machine: TrafficLight ─── */
+
+static const char *sg_traffic_light_event_name(sg_traffic_light_event_t event) {
+    switch (event) {
+        case SG_TRAFFIC_LIGHT_EVENT_TIMER: return "Timer";
+    }
+    return "?";
+}
+
+void sg_traffic_light_init(sg_traffic_light_context_t *ctx) {
+    ctx->state = SG_TRAFFIC_LIGHT_STATE_RED;
+}
+
+void sg_traffic_light_dispatch(sg_traffic_light_context_t *ctx, sg_traffic_light_event_t event) {
+    switch (ctx->state) {
+        case SG_TRAFFIC_LIGHT_STATE_RED: {
+            switch (event) {
+                case SG_TRAFFIC_LIGHT_EVENT_TIMER: {
+                    ctx->state = SG_TRAFFIC_LIGHT_STATE_GREEN;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("TrafficLight", "Red", sg_traffic_light_event_name(event));
+                    return;
+            }
+        }
+        case SG_TRAFFIC_LIGHT_STATE_GREEN: {
+            switch (event) {
+                case SG_TRAFFIC_LIGHT_EVENT_TIMER: {
+                    ctx->state = SG_TRAFFIC_LIGHT_STATE_YELLOW;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("TrafficLight", "Green", sg_traffic_light_event_name(event));
+                    return;
+            }
+        }
+        case SG_TRAFFIC_LIGHT_STATE_YELLOW: {
+            switch (event) {
+                case SG_TRAFFIC_LIGHT_EVENT_TIMER: {
+                    ctx->state = SG_TRAFFIC_LIGHT_STATE_RED;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("TrafficLight", "Yellow", sg_traffic_light_event_name(event));
+                    return;
+            }
+        }
+    }
+}

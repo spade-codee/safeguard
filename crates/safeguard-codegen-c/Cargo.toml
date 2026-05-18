@@ -1,0 +1,17 @@
+[package]
+name        = "safeguard-codegen-c"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "C99 backend for Safeguard — emits self-contained firmware-grade FSMs"
+repository.workspace  = true
+
+[dependencies]
+safeguard-ir     = { workspace = true }
+safeguard-parser = { workspace = true }
+petgraph         = { workspace = true }
+
+[lints]
+workspace = true

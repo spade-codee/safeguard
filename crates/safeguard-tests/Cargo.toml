@@ -1,0 +1,29 @@
+[package]
+name        = "safeguard-tests"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+authors.workspace      = true
+license.workspace      = true
+description = "Workspace-level integration tests for the Safeguard pipeline"
+repository.workspace   = true
+publish     = false
+
+# This crate exists only to host integration tests that span multiple
+# Safeguard crates. It has no production code — the `lib` target is an
+# empty placeholder cargo needs in order to recognise the package. All
+# real work happens under `tests/`.
+
+[dependencies]
+
+[dev-dependencies]
+safeguard-parser          = { workspace = true }
+safeguard-ir              = { workspace = true }
+safeguard-types           = { workspace = true }
+safeguard-codegen-c       = { workspace = true }
+safeguard-codegen-tlaplus = { workspace = true }
+safeguard-codegen-dot     = { workspace = true }
+insta                     = { workspace = true }
+
+[lints]
+workspace = true

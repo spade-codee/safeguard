@@ -1,0 +1,16 @@
+[package]
+name        = "safeguard-codegen-tlaplus"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "TLA+ backend for Safeguard — emits modules loadable by TLC"
+repository.workspace  = true
+
+[dependencies]
+safeguard-ir     = { workspace = true }
+safeguard-parser = { workspace = true }
+
+[lints]
+workspace = true

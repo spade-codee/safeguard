@@ -1,0 +1,32 @@
+---
+source: crates/safeguard-tests/tests/diagnostics.rs
+expression: rendered
+---
+error[SG001]: state `Flight` does not handle event `AbortCommand`
+   ┌─ rocket_abort_system.sg:48:9
+   │
+48 │   state Flight {
+   │         ^^^^^^ missing `on AbortCommand` handler
+   │
+   = `AbortCommand` is handled by other states of machine `RocketAbort`; every state must transition on it or mark it `unhandled`
+
+  help: add an explicit handler to acknowledge this event is intentional
+       + on AbortCommand -> unhandled
+error[SG009]: deadlock: state `Flight` cannot reach the initial state `Nominal`
+   ┌─ rocket_abort_system.sg:48:9
+   │
+48 │   state Flight {
+   │         ^^^^^^ no transition from this state leads back to `Nominal`
+   │
+   = no transition leaves this strongly-connected component, and none of its states can reach `Nominal` again
+
+error[SG001]: state `SafeAbort` does not handle event `AbortCommand`
+   ┌─ rocket_abort_system.sg:57:9
+   │
+57 │   state SafeAbort {
+   │         ^^^^^^^^^ missing `on AbortCommand` handler
+   │
+   = `AbortCommand` is handled by other states of machine `RocketAbort`; every state must transition on it or mark it `unhandled`
+
+  help: add an explicit handler to acknowledge this event is intentional
+       + on AbortCommand -> unhandled

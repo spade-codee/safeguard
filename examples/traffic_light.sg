@@ -1,0 +1,19 @@
+// traffic_light.sg — the "hello world" of Safeguard.
+// Compiles cleanly: zero errors, used as the README quick-start.
+
+sensor pedestrian_waiting: bool
+
+state_machine TrafficLight {
+
+  initial state Red {
+    on Timer -> Green
+  }
+
+  state Green {
+    on Timer -> Yellow
+  }
+
+  state Yellow {
+    on Timer -> Red
+  }
+}

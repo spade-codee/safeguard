@@ -1,0 +1,439 @@
+---
+source: crates/safeguard-parser/tests/snapshots.rs
+expression: program
+---
+Program {
+    sensors: [
+        SensorDecl {
+            name: Spanned {
+                value: "engine_pressure",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "pressure_pa",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "altitude",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "altitude_m",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+        SensorDecl {
+            name: Spanned {
+                value: "abort_armed",
+                span: [SPAN],
+            },
+            ty: Spanned {
+                value: "bool",
+                span: [SPAN],
+            },
+            span: [SPAN],
+        },
+    ],
+    actuators: [
+        ActuatorDecl {
+            name: Spanned {
+                value: "fire_escape_motor",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "vent_propellant",
+                span: [SPAN],
+            },
+            params: [],
+            span: [SPAN],
+        },
+        ActuatorDecl {
+            name: Spanned {
+                value: "notify_ground",
+                span: [SPAN],
+            },
+            params: [
+                Param {
+                    name: Spanned {
+                        value: "msg",
+                        span: [SPAN],
+                    },
+                    ty: Spanned {
+                        value: "string",
+                        span: [SPAN],
+                    },
+                    span: [SPAN],
+                },
+            ],
+            span: [SPAN],
+        },
+    ],
+    machines: [
+        StateMachine {
+            name: Spanned {
+                value: "RocketAbort",
+                span: [SPAN],
+            },
+            states: [
+                State {
+                    name: Spanned {
+                        value: "Nominal",
+                        span: [SPAN],
+                    },
+                    is_initial: true,
+                    initial_kw_span: Some(
+                        [SPAN],
+                    ),
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "StartCountdown",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Countdown",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "AbortCommand",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "SafeAbort",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "notify_ground",
+                                        span: [SPAN],
+                                    },
+                                    args: [
+                                        Lit(
+                                            Spanned {
+                                                value: Str(
+                                                    "Abort from Nominal",
+                                                ),
+                                                span: [SPAN],
+                                            },
+                                        ),
+                                    ],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Countdown",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "engine_pressure",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        0.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        1000000.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "pressure_pa",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Ignite",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Ignition",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "AbortCommand",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "SafeAbort",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "vent_propellant",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "notify_ground",
+                                        span: [SPAN],
+                                    },
+                                    args: [
+                                        Lit(
+                                            Spanned {
+                                                value: Str(
+                                                    "Abort during countdown",
+                                                ),
+                                                span: [SPAN],
+                                            },
+                                        ),
+                                    ],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Ignition",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "engine_pressure",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        1000000.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        10000000.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "pressure_pa",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "LiftOff",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Flight",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                        EventHandler {
+                            event: Spanned {
+                                value: "AbortCommand",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "SafeAbort",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "fire_escape_motor",
+                                        span: [SPAN],
+                                    },
+                                    args: [],
+                                    span: [SPAN],
+                                },
+                                ActionStmt {
+                                    actuator: Spanned {
+                                        value: "notify_ground",
+                                        span: [SPAN],
+                                    },
+                                    args: [
+                                        Lit(
+                                            Spanned {
+                                                value: Str(
+                                                    "Abort at ignition",
+                                                ),
+                                                span: [SPAN],
+                                            },
+                                        ),
+                                    ],
+                                    span: [SPAN],
+                                },
+                            ],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "Flight",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [
+                        RequiresClause {
+                            sensor: Spanned {
+                                value: "altitude",
+                                span: [SPAN],
+                            },
+                            constraint: Range {
+                                lo: Spanned {
+                                    value: Float(
+                                        0.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                hi: Spanned {
+                                    value: Float(
+                                        400000.0,
+                                    ),
+                                    span: [SPAN],
+                                },
+                                type_name: Spanned {
+                                    value: "altitude_m",
+                                    span: [SPAN],
+                                },
+                            },
+                            span: [SPAN],
+                        },
+                    ],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Stage1Sep",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Flight",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+                State {
+                    name: Spanned {
+                        value: "SafeAbort",
+                        span: [SPAN],
+                    },
+                    is_initial: false,
+                    initial_kw_span: None,
+                    requires: [],
+                    handlers: [
+                        EventHandler {
+                            event: Spanned {
+                                value: "Recovered",
+                                span: [SPAN],
+                            },
+                            event_params: [],
+                            guard: None,
+                            target: State(
+                                Spanned {
+                                    value: "Nominal",
+                                    span: [SPAN],
+                                },
+                            ),
+                            actions: [],
+                            span: [SPAN],
+                        },
+                    ],
+                    entry_actions: [],
+                    exit_actions: [],
+                    span: [SPAN],
+                },
+            ],
+            globals: [],
+            span: [SPAN],
+        },
+    ],
+}

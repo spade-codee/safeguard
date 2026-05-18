@@ -1,0 +1,149 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: source
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#include "safeguard_fsm.h"
+
+/* ─── Machine: LaneChange ─── */
+
+static const char *sg_lane_change_event_name(sg_lane_change_event_t event) {
+    switch (event) {
+        case SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT: return "BlinkerTimeout";
+        case SG_LANE_CHANGE_EVENT_DRIVER_CANCEL: return "DriverCancel";
+        case SG_LANE_CHANGE_EVENT_DRIVER_REQUEST_LANE_CHANGE: return "DriverRequestLaneChange";
+        case SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE: return "EmergencyBrake";
+        case SG_LANE_CHANGE_EVENT_GAP_CLEAR: return "GapClear";
+        case SG_LANE_CHANGE_EVENT_GAP_NOT_CLEAR: return "GapNotClear";
+        case SG_LANE_CHANGE_EVENT_LANE_CHANGE_COMPLETE: return "LaneChangeComplete";
+        case SG_LANE_CHANGE_EVENT_POWER_LOSS: return "PowerLoss";
+    }
+    return "?";
+}
+
+void sg_lane_change_init(sg_lane_change_context_t *ctx) {
+    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+}
+
+void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event) {
+    switch (ctx->state) {
+        case SG_LANE_CHANGE_STATE_IDLE: {
+            switch (event) {
+                case SG_LANE_CHANGE_EVENT_DRIVER_REQUEST_LANE_CHANGE: {
+                    ctx->state = SG_LANE_CHANGE_STATE_SIGNALLING;
+                    set_blinker(true);
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE: {
+                    disengage_steering();
+                    alert_driver("Emergency brake in Idle");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_POWER_LOSS: {
+                    /* inherited from global block */
+                    disengage_steering();
+                    alert_driver("Power loss - returning to Idle");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("LaneChange", "Idle", sg_lane_change_event_name(event));
+                    return;
+            }
+        }
+        case SG_LANE_CHANGE_STATE_SIGNALLING: {
+            switch (event) {
+                case SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT: {
+                    /* event parameters: not yet plumbed into dispatch (v1 limitation) */
+                    set_blinker(false);
+                    ctx->state = SG_LANE_CHANGE_STATE_CHECKING;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_DRIVER_CANCEL: {
+                    set_blinker(false);
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE: {
+                    set_blinker(false);
+                    disengage_steering();
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_POWER_LOSS: {
+                    /* inherited from global block */
+                    set_blinker(false);
+                    disengage_steering();
+                    alert_driver("Power loss - returning to Idle");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("LaneChange", "Signalling", sg_lane_change_event_name(event));
+                    return;
+            }
+        }
+        case SG_LANE_CHANGE_STATE_CHECKING: {
+            switch (event) {
+                case SG_LANE_CHANGE_EVENT_GAP_CLEAR: {
+                    if ((sg_sensor_blind_spot_clear() && sg_sensor_gap_sufficient())) {
+                        ctx->state = SG_LANE_CHANGE_STATE_EXECUTING;
+                        engage_steering();
+                        return;
+                    }
+                    safeguard_unhandled_event("LaneChange", "Checking", sg_lane_change_event_name(event));
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_GAP_NOT_CLEAR: {
+                    ctx->state = SG_LANE_CHANGE_STATE_SIGNALLING;
+                    set_blinker(true);
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE: {
+                    disengage_steering();
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_POWER_LOSS: {
+                    /* inherited from global block */
+                    disengage_steering();
+                    alert_driver("Power loss - returning to Idle");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("LaneChange", "Checking", sg_lane_change_event_name(event));
+                    return;
+            }
+        }
+        case SG_LANE_CHANGE_STATE_EXECUTING: {
+            switch (event) {
+                case SG_LANE_CHANGE_EVENT_LANE_CHANGE_COMPLETE: {
+                    disengage_steering();
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_EMERGENCY_BRAKE: {
+                    disengage_steering();
+                    alert_driver("Emergency brake during lane change");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                case SG_LANE_CHANGE_EVENT_POWER_LOSS: {
+                    /* inherited from global block */
+                    disengage_steering();
+                    alert_driver("Power loss - returning to Idle");
+                    ctx->state = SG_LANE_CHANGE_STATE_IDLE;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("LaneChange", "Executing", sg_lane_change_event_name(event));
+                    return;
+            }
+        }
+    }
+}

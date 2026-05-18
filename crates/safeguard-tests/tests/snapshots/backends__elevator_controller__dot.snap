@@ -1,0 +1,30 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: dot
+---
+digraph Safeguard {
+  rankdir=LR;
+  compound=true;
+  node [fontname="Helvetica"];
+  edge [fontname="Helvetica", fontsize=10];
+  subgraph cluster_m0 {
+    label = "Elevator";
+    style = rounded;
+    color = "#94a3b8";
+    m0__start [shape=point, width=0.15, color="#22c55e"];
+    m0_s0 [label="Idle", shape=doublecircle, style=filled, fillcolor="#dcfce7"];
+    m0_s1 [label="MovingUp", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s2 [label="MovingDown", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s3 [label="DoorOpening", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s4 [label="DoorOpen", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0_s5 [label="DoorClosing", shape=circle, style=filled, fillcolor="#ffffff"];
+    m0__start -> m0_s0;
+    m0_s0 -> m0_s1 [label="RequestUp", style=solid];
+    m0_s0 -> m0_s2 [label="RequestDown", style=solid];
+    m0_s1 -> m0_s3 [label="ArriveAtFloor", style=solid];
+    m0_s2 -> m0_s3 [label="ArriveAtFloor", style=solid];
+    m0_s3 -> m0_s4 [label="DoorFullyOpen", style=solid];
+    m0_s4 -> m0_s5 [label="PassengerLoadComplete", style=solid];
+    m0_s5 -> m0_s4 [label="DoorObstructed", style=solid];
+  }
+}

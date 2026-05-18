@@ -1,0 +1,104 @@
+---
+source: crates/safeguard-tests/tests/backends.rs
+expression: source
+---
+/* SAFEGUARD-GENERATED — DO NOT EDIT.
+ * Hand-edit at the .sg source, then re-run `safeguard build`.
+ */
+
+#include "safeguard_fsm.h"
+
+/* ─── Machine: RocketAbort ─── */
+
+static const char *sg_rocket_abort_event_name(sg_rocket_abort_event_t event) {
+    switch (event) {
+        case SG_ROCKET_ABORT_EVENT_ABORT_COMMAND: return "AbortCommand";
+        case SG_ROCKET_ABORT_EVENT_IGNITE: return "Ignite";
+        case SG_ROCKET_ABORT_EVENT_LIFT_OFF: return "LiftOff";
+        case SG_ROCKET_ABORT_EVENT_RECOVERED: return "Recovered";
+        case SG_ROCKET_ABORT_EVENT_STAGE1_SEP: return "Stage1Sep";
+        case SG_ROCKET_ABORT_EVENT_START_COUNTDOWN: return "StartCountdown";
+    }
+    return "?";
+}
+
+void sg_rocket_abort_init(sg_rocket_abort_context_t *ctx) {
+    ctx->state = SG_ROCKET_ABORT_STATE_NOMINAL;
+}
+
+void sg_rocket_abort_dispatch(sg_rocket_abort_context_t *ctx, sg_rocket_abort_event_t event) {
+    switch (ctx->state) {
+        case SG_ROCKET_ABORT_STATE_NOMINAL: {
+            switch (event) {
+                case SG_ROCKET_ABORT_EVENT_START_COUNTDOWN: {
+                    ctx->state = SG_ROCKET_ABORT_STATE_COUNTDOWN;
+                    return;
+                }
+                case SG_ROCKET_ABORT_EVENT_ABORT_COMMAND: {
+                    notify_ground("Abort from Nominal");
+                    ctx->state = SG_ROCKET_ABORT_STATE_SAFE_ABORT;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("RocketAbort", "Nominal", sg_rocket_abort_event_name(event));
+                    return;
+            }
+        }
+        case SG_ROCKET_ABORT_STATE_COUNTDOWN: {
+            switch (event) {
+                case SG_ROCKET_ABORT_EVENT_IGNITE: {
+                    ctx->state = SG_ROCKET_ABORT_STATE_IGNITION;
+                    return;
+                }
+                case SG_ROCKET_ABORT_EVENT_ABORT_COMMAND: {
+                    vent_propellant();
+                    notify_ground("Abort during countdown");
+                    ctx->state = SG_ROCKET_ABORT_STATE_SAFE_ABORT;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("RocketAbort", "Countdown", sg_rocket_abort_event_name(event));
+                    return;
+            }
+        }
+        case SG_ROCKET_ABORT_STATE_IGNITION: {
+            switch (event) {
+                case SG_ROCKET_ABORT_EVENT_LIFT_OFF: {
+                    ctx->state = SG_ROCKET_ABORT_STATE_FLIGHT;
+                    return;
+                }
+                case SG_ROCKET_ABORT_EVENT_ABORT_COMMAND: {
+                    fire_escape_motor();
+                    notify_ground("Abort at ignition");
+                    ctx->state = SG_ROCKET_ABORT_STATE_SAFE_ABORT;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("RocketAbort", "Ignition", sg_rocket_abort_event_name(event));
+                    return;
+            }
+        }
+        case SG_ROCKET_ABORT_STATE_FLIGHT: {
+            switch (event) {
+                case SG_ROCKET_ABORT_EVENT_STAGE1_SEP: {
+                    ctx->state = SG_ROCKET_ABORT_STATE_FLIGHT;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("RocketAbort", "Flight", sg_rocket_abort_event_name(event));
+                    return;
+            }
+        }
+        case SG_ROCKET_ABORT_STATE_SAFE_ABORT: {
+            switch (event) {
+                case SG_ROCKET_ABORT_EVENT_RECOVERED: {
+                    ctx->state = SG_ROCKET_ABORT_STATE_NOMINAL;
+                    return;
+                }
+                default:
+                    safeguard_unhandled_event("RocketAbort", "SafeAbort", sg_rocket_abort_event_name(event));
+                    return;
+            }
+        }
+    }
+}

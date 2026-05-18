@@ -1,0 +1,25 @@
+# Cargo build artefacts
+/target
+**/target
+Cargo.lock.bak
+
+# Insta snapshot pending files (the .snap.new files; reviewed .snap files are checked in)
+**/*.snap.new
+
+# Editor scratch
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Generated codegen outputs from manual CLI runs
+*.c.tmp
+*.h.tmp
+*.tla.tmp
+*.dot.tmp
+
+# TLC working dir
+states/

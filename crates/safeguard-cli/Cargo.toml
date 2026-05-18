@@ -1,0 +1,33 @@
+[package]
+name        = "safeguard-cli"
+version.workspace     = true
+edition.workspace     = true
+rust-version.workspace = true
+authors.workspace     = true
+license.workspace     = true
+description = "The `safeguard` command-line compiler"
+repository.workspace  = true
+
+# The binary is named `safeguard`, not `safeguard-cli`, so it reads cleanly
+# on a PATH (`$ safeguard compile rocket.sg`).
+[[bin]]
+name = "safeguard"
+path = "src/main.rs"
+
+[dependencies]
+safeguard-lexer           = { workspace = true }
+safeguard-parser          = { workspace = true }
+safeguard-ir              = { workspace = true }
+safeguard-types           = { workspace = true }
+safeguard-codegen-c       = { workspace = true }
+safeguard-codegen-tlaplus = { workspace = true }
+safeguard-codegen-dot     = { workspace = true }
+
+clap               = { workspace = true }
+anyhow             = { workspace = true }
+colored            = { workspace = true }
+codespan-reporting = { workspace = true }
+thiserror          = { workspace = true }
+
+[lints]
+workspace = true

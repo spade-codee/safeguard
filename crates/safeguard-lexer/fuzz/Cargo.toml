@@ -1,0 +1,36 @@
+# Fuzz harness for safeguard-lexer.
+#
+# This package is intentionally *outside* the main workspace. cargo-fuzz
+# builds with libfuzzer instrumentation that requires nightly, and we
+# don't want that to leak into the stable workspace build. The empty
+# `[workspace]` table below tells cargo to treat this directory as its
+# own root.
+#
+# Usage:
+#   cargo install cargo-fuzz
+#   cd crates/safeguard-lexer/fuzz
+#   cargo +nightly fuzz run lexer_smoke
+
+[package]
+name      = "safeguard-lexer-fuzz"
+version   = "0.0.0"
+edition   = "2021"
+publish   = false
+license   = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys     = "0.4"
+safeguard-lexer   = { path = ".." }
+
+[[bin]]
+name    = "lexer_smoke"
+path    = "fuzz_targets/lexer_smoke.rs"
+test    = false
+doc     = false
+bench   = false
+
+# Isolate from the main workspace.
+[workspace]
