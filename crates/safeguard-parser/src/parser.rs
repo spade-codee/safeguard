@@ -19,6 +19,13 @@ use safeguard_lexer::{Span, SpannedToken, Token};
 use crate::ast::*;
 use crate::error::ParseError;
 
+/// Most operators and parentheses allowed in one expression.
+///
+/// Each one can add a level to the tree, and the parser and every later pass
+/// walk that tree recursively. Without a limit, a small hostile or generated
+/// file overflows the stack and aborts the compiler.
+const MAX_EXPR_SIZE: usize = 256;
+
 /// Internal parser state.
 ///
 /// The parser is single-pass and linear; `pos` is the index of the next
@@ -27,6 +34,8 @@ pub(crate) struct Parser<'a> {
     tokens: &'a [SpannedToken],
     pos: usize,
     eof_span: Span,
+    /// Operators and parentheses seen in the current expression.
+    expr_size: usize,
     /// Errors accumulated during parsing. Not exposed directly — callers
     /// receive them via the public `parse` API.
     pub(crate) errors: Vec<ParseError>,
@@ -41,6 +50,7 @@ impl<'a> Parser<'a> {
             tokens,
             pos: 0,
             eof_span,
+            expr_size: 0,
             errors: Vec::new(),
         }
     }
@@ -617,13 +627,29 @@ impl<'a> Parser<'a> {
     // `<`/`<=`/`>`/`>=`, unary `!`, primary.
 
     fn parse_expr(&mut self) -> Option<Expr> {
+        self.expr_size = 0;
         self.parse_or()
+    }
+
+    /// Consume an operator or opening parenthesis, counting it towards
+    /// [`MAX_EXPR_SIZE`].
+    fn advance_in_expr(&mut self) -> Option<()> {
+        self.expr_size += 1;
+        if self.expr_size > MAX_EXPR_SIZE {
+            self.errors.push(ParseError::ExpressionTooComplex {
+                limit: MAX_EXPR_SIZE,
+                span: self.peek_span(),
+            });
+            return None;
+        }
+        self.advance();
+        Some(())
     }
 
     fn parse_or(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_and()?;
         while self.at(&Token::OrOr) {
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_and()?;
             let span = lhs.span().start..rhs.span().end;
             lhs = Expr::Binary {
@@ -639,7 +665,7 @@ impl<'a> Parser<'a> {
     fn parse_and(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_eq()?;
         while self.at(&Token::AndAnd) {
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_eq()?;
             let span = lhs.span().start..rhs.span().end;
             lhs = Expr::Binary {
@@ -660,7 +686,7 @@ impl<'a> Parser<'a> {
                 Some(Token::Neq) => BinaryOp::Neq,
                 _ => break,
             };
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_cmp()?;
             let span = lhs.span().start..rhs.span().end;
             lhs = Expr::Binary {
@@ -683,7 +709,7 @@ impl<'a> Parser<'a> {
                 Some(Token::Ge) => BinaryOp::Ge,
                 _ => break,
             };
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_unary()?;
             let span = lhs.span().start..rhs.span().end;
             lhs = Expr::Binary {
@@ -699,7 +725,7 @@ impl<'a> Parser<'a> {
     fn parse_unary(&mut self) -> Option<Expr> {
         if self.at(&Token::Bang) {
             let start = self.peek_span().start;
-            self.advance();
+            self.advance_in_expr()?;
             let inner = self.parse_unary()?;
             let span = start..inner.span().end;
             return Some(Expr::Unary {
@@ -744,8 +770,8 @@ impl<'a> Parser<'a> {
                 Some(Expr::Ident(Spanned::new(name, span)))
             }
             Token::LParen => {
-                self.pos += 1;
-                let inner = self.parse_expr()?;
+                self.advance_in_expr()?;
+                let inner = self.parse_or()?;
                 self.expect(&Token::RParen, "`)` to close parenthesised expression")?;
                 Some(inner)
             }

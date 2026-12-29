@@ -39,6 +39,15 @@ pub enum ParseError {
         span: Span,
     },
 
+    /// An expression has too many operators and parentheses.
+    #[error("expression is too complex: at most {limit} operators and parentheses are allowed")]
+    ExpressionTooComplex {
+        /// The limit that was exceeded.
+        limit: usize,
+        /// Span of the token that exceeded it.
+        span: Span,
+    },
+
     /// A numeric literal was malformed in a way the lexer couldn't catch
     /// (currently unused; reserved for future expansion).
     #[error("invalid numeric literal: {reason}")]
@@ -57,6 +66,7 @@ impl ParseError {
             ParseError::Lex(e) => e.span(),
             ParseError::UnexpectedToken { span, .. } => span,
             ParseError::UnexpectedEof { span, .. } => span,
+            ParseError::ExpressionTooComplex { span, .. } => span,
             ParseError::InvalidLiteral { span, .. } => span,
         }
     }
