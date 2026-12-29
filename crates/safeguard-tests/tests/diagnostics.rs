@@ -21,8 +21,8 @@ use safeguard_types::{render, verify};
 #[test]
 fn every_example_diagnostic_output_is_stable() {
     for (name, src) in ALL_EXAMPLES {
-        let ir       = ir_of(src);
-        let diags    = verify(&ir);
+        let ir = ir_of(src);
+        let diags = verify(&ir);
         // Plain-text (no ANSI) so the .snap file stays readable in a
         // text editor and diffable in code review.
         let rendered = render(&diags, &format!("{name}.sg"), src);

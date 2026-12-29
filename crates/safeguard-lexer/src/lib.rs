@@ -62,48 +62,80 @@ pub type Span = Range<usize>;
 #[logos(skip r"//[^\n]*")]
 pub enum Token {
     // ─── Keywords ───────────────────────────────────────────────────
-    #[token("sensor")]         Sensor,
-    #[token("actuator")]       Actuator,
-    #[token("state_machine")]  StateMachine,
-    #[token("state")]          State,
-    #[token("initial")]        Initial,
-    #[token("requires")]       Requires,
-    #[token("on")]             On,
-    #[token("where")]          Where,
-    #[token("entry")]          Entry,
-    #[token("exit")]           Exit,
-    #[token("do")]             Do,
-    #[token("global")]         Global,
-    #[token("unhandled")]      Unhandled,
-    #[token("true")]           True,
-    #[token("false")]          False,
+    #[token("sensor")]
+    Sensor,
+    #[token("actuator")]
+    Actuator,
+    #[token("state_machine")]
+    StateMachine,
+    #[token("state")]
+    State,
+    #[token("initial")]
+    Initial,
+    #[token("requires")]
+    Requires,
+    #[token("on")]
+    On,
+    #[token("where")]
+    Where,
+    #[token("entry")]
+    Entry,
+    #[token("exit")]
+    Exit,
+    #[token("do")]
+    Do,
+    #[token("global")]
+    Global,
+    #[token("unhandled")]
+    Unhandled,
+    #[token("true")]
+    True,
+    #[token("false")]
+    False,
 
     // ─── Punctuation ────────────────────────────────────────────────
-    #[token(":")]  Colon,
-    #[token(",")]  Comma,
-    #[token("(")]  LParen,
-    #[token(")")]  RParen,
-    #[token("{")]  LBrace,
-    #[token("}")]  RBrace,
-    #[token("->")] Arrow,
-    #[token("..")] DotDot,
+    #[token(":")]
+    Colon,
+    #[token(",")]
+    Comma,
+    #[token("(")]
+    LParen,
+    #[token(")")]
+    RParen,
+    #[token("{")]
+    LBrace,
+    #[token("}")]
+    RBrace,
+    #[token("->")]
+    Arrow,
+    #[token("..")]
+    DotDot,
 
     // ─── Logical operators ──────────────────────────────────────────
-    #[token("&&")] AndAnd,
-    #[token("||")] OrOr,
-    #[token("!")]  Bang,
+    #[token("&&")]
+    AndAnd,
+    #[token("||")]
+    OrOr,
+    #[token("!")]
+    Bang,
 
     // ─── Comparison operators ───────────────────────────────────────
     //
     // Order matters at the source level but not at the table level: logos
     // matches longest-first, so `<=` always beats `<`. The two-char ops
     // are listed first only for human readability.
-    #[token("==")] EqEq,
-    #[token("!=")] Neq,
-    #[token("<=")] Le,
-    #[token(">=")] Ge,
-    #[token("<")]  Lt,
-    #[token(">")]  Gt,
+    #[token("==")]
+    EqEq,
+    #[token("!=")]
+    Neq,
+    #[token("<=")]
+    Le,
+    #[token(">=")]
+    Ge,
+    #[token("<")]
+    Lt,
+    #[token(">")]
+    Gt,
 
     // ─── Literals ───────────────────────────────────────────────────
     //
@@ -141,42 +173,42 @@ impl Token {
     /// "expected `state`, found {token}".
     pub fn describe(&self) -> String {
         match self {
-            Token::Sensor       => "`sensor`".into(),
-            Token::Actuator     => "`actuator`".into(),
+            Token::Sensor => "`sensor`".into(),
+            Token::Actuator => "`actuator`".into(),
             Token::StateMachine => "`state_machine`".into(),
-            Token::State        => "`state`".into(),
-            Token::Initial      => "`initial`".into(),
-            Token::Requires     => "`requires`".into(),
-            Token::On           => "`on`".into(),
-            Token::Where        => "`where`".into(),
-            Token::Entry        => "`entry`".into(),
-            Token::Exit         => "`exit`".into(),
-            Token::Do           => "`do`".into(),
-            Token::Global       => "`global`".into(),
-            Token::Unhandled    => "`unhandled`".into(),
-            Token::True         => "`true`".into(),
-            Token::False        => "`false`".into(),
-            Token::Colon        => "`:`".into(),
-            Token::Comma        => "`,`".into(),
-            Token::LParen       => "`(`".into(),
-            Token::RParen       => "`)`".into(),
-            Token::LBrace       => "`{`".into(),
-            Token::RBrace       => "`}`".into(),
-            Token::Arrow        => "`->`".into(),
-            Token::DotDot       => "`..`".into(),
-            Token::AndAnd       => "`&&`".into(),
-            Token::OrOr         => "`||`".into(),
-            Token::Bang         => "`!`".into(),
-            Token::EqEq         => "`==`".into(),
-            Token::Neq          => "`!=`".into(),
-            Token::Le           => "`<=`".into(),
-            Token::Ge           => "`>=`".into(),
-            Token::Lt           => "`<`".into(),
-            Token::Gt           => "`>`".into(),
-            Token::Float(v)     => format!("float `{v}`"),
-            Token::Int(v)       => format!("integer `{v}`"),
+            Token::State => "`state`".into(),
+            Token::Initial => "`initial`".into(),
+            Token::Requires => "`requires`".into(),
+            Token::On => "`on`".into(),
+            Token::Where => "`where`".into(),
+            Token::Entry => "`entry`".into(),
+            Token::Exit => "`exit`".into(),
+            Token::Do => "`do`".into(),
+            Token::Global => "`global`".into(),
+            Token::Unhandled => "`unhandled`".into(),
+            Token::True => "`true`".into(),
+            Token::False => "`false`".into(),
+            Token::Colon => "`:`".into(),
+            Token::Comma => "`,`".into(),
+            Token::LParen => "`(`".into(),
+            Token::RParen => "`)`".into(),
+            Token::LBrace => "`{`".into(),
+            Token::RBrace => "`}`".into(),
+            Token::Arrow => "`->`".into(),
+            Token::DotDot => "`..`".into(),
+            Token::AndAnd => "`&&`".into(),
+            Token::OrOr => "`||`".into(),
+            Token::Bang => "`!`".into(),
+            Token::EqEq => "`==`".into(),
+            Token::Neq => "`!=`".into(),
+            Token::Le => "`<=`".into(),
+            Token::Ge => "`>=`".into(),
+            Token::Lt => "`<`".into(),
+            Token::Gt => "`>`".into(),
+            Token::Float(v) => format!("float `{v}`"),
+            Token::Int(v) => format!("integer `{v}`"),
             Token::StringLit(s) => format!("string \"{s}\""),
-            Token::Ident(s)     => format!("identifier `{s}`"),
+            Token::Ident(s) => format!("identifier `{s}`"),
         }
     }
 }
@@ -271,10 +303,21 @@ mod tests {
         assert_eq!(
             toks,
             vec![
-                Token::Sensor, Token::Actuator, Token::StateMachine, Token::State,
-                Token::Initial, Token::Requires, Token::On, Token::Where,
-                Token::Entry, Token::Exit, Token::Do, Token::Global,
-                Token::Unhandled, Token::True, Token::False,
+                Token::Sensor,
+                Token::Actuator,
+                Token::StateMachine,
+                Token::State,
+                Token::Initial,
+                Token::Requires,
+                Token::On,
+                Token::Where,
+                Token::Entry,
+                Token::Exit,
+                Token::Do,
+                Token::Global,
+                Token::Unhandled,
+                Token::True,
+                Token::False,
             ]
         );
     }
@@ -282,26 +325,52 @@ mod tests {
     #[test]
     fn punctuation_lexes() {
         let toks = lex_ok(": , ( ) { } -> ..");
-        assert_eq!(toks, vec![
-            Token::Colon, Token::Comma, Token::LParen, Token::RParen,
-            Token::LBrace, Token::RBrace, Token::Arrow, Token::DotDot,
-        ]);
+        assert_eq!(
+            toks,
+            vec![
+                Token::Colon,
+                Token::Comma,
+                Token::LParen,
+                Token::RParen,
+                Token::LBrace,
+                Token::RBrace,
+                Token::Arrow,
+                Token::DotDot,
+            ]
+        );
     }
 
     #[test]
     fn comparison_and_logical_operators_lex() {
         // The critical disambiguation here is `<=` vs `<` and `>=` vs `>`.
         let toks = lex_ok("== != <= >= < > && || !");
-        assert_eq!(toks, vec![
-            Token::EqEq, Token::Neq, Token::Le, Token::Ge,
-            Token::Lt, Token::Gt, Token::AndAnd, Token::OrOr, Token::Bang,
-        ]);
+        assert_eq!(
+            toks,
+            vec![
+                Token::EqEq,
+                Token::Neq,
+                Token::Le,
+                Token::Ge,
+                Token::Lt,
+                Token::Gt,
+                Token::AndAnd,
+                Token::OrOr,
+                Token::Bang,
+            ]
+        );
     }
 
     #[test]
     fn integer_literal() {
-        assert_eq!(lex_ok("0 42 500 9999"),
-                   vec![Token::Int(0), Token::Int(42), Token::Int(500), Token::Int(9999)]);
+        assert_eq!(
+            lex_ok("0 42 500 9999"),
+            vec![
+                Token::Int(0),
+                Token::Int(42),
+                Token::Int(500),
+                Token::Int(9999)
+            ]
+        );
     }
 
     #[test]
@@ -309,8 +378,10 @@ mod tests {
         // Avoiding `3.14` as a literal because the `clippy::approx_constant`
         // lint flags it as a near-miss of `f64::consts::PI`. `1.5` makes
         // the same point about float parsing without the false positive.
-        assert_eq!(lex_ok("0.0 1.5 200.0"),
-                   vec![Token::Float(0.0), Token::Float(1.5), Token::Float(200.0)]);
+        assert_eq!(
+            lex_ok("0.0 1.5 200.0"),
+            vec![Token::Float(0.0), Token::Float(1.5), Token::Float(200.0)]
+        );
     }
 
     /// This is the case the spec calls out explicitly: the range syntax
@@ -319,7 +390,10 @@ mod tests {
     #[test]
     fn float_range_disambiguates_correctly() {
         let toks = lex_ok("0.0..200.0");
-        assert_eq!(toks, vec![Token::Float(0.0), Token::DotDot, Token::Float(200.0)]);
+        assert_eq!(
+            toks,
+            vec![Token::Float(0.0), Token::DotDot, Token::Float(200.0)]
+        );
     }
 
     /// The integer-range form (`0..200`) is what SG004 catches when the
@@ -334,7 +408,12 @@ mod tests {
     #[test]
     fn string_literal() {
         let toks = lex_ok(r#""Emergency brake during lane change""#);
-        assert_eq!(toks, vec![Token::StringLit("Emergency brake during lane change".into())]);
+        assert_eq!(
+            toks,
+            vec![Token::StringLit(
+                "Emergency brake during lane change".into()
+            )]
+        );
     }
 
     #[test]
@@ -347,12 +426,15 @@ mod tests {
     #[test]
     fn identifier_with_underscores_and_digits() {
         let toks = lex_ok("blinker_on speed_kph state2 _internal");
-        assert_eq!(toks, vec![
-            Token::Ident("blinker_on".into()),
-            Token::Ident("speed_kph".into()),
-            Token::Ident("state2".into()),
-            Token::Ident("_internal".into()),
-        ]);
+        assert_eq!(
+            toks,
+            vec![
+                Token::Ident("blinker_on".into()),
+                Token::Ident("speed_kph".into()),
+                Token::Ident("state2".into()),
+                Token::Ident("_internal".into()),
+            ]
+        );
     }
 
     /// `state_machine` is a single keyword, but `stateful` is just an
@@ -361,11 +443,14 @@ mod tests {
     #[test]
     fn keyword_prefix_does_not_capture_longer_identifier() {
         let toks = lex_ok("state stateful state_machine");
-        assert_eq!(toks, vec![
-            Token::State,
-            Token::Ident("stateful".into()),
-            Token::StateMachine,
-        ]);
+        assert_eq!(
+            toks,
+            vec![
+                Token::State,
+                Token::Ident("stateful".into()),
+                Token::StateMachine,
+            ]
+        );
     }
 
     #[test]
@@ -384,8 +469,8 @@ mod tests {
     fn spans_are_accurate() {
         let (toks, errs) = tokenize("state Red");
         assert!(errs.is_empty());
-        assert_eq!(toks[0].span, 0..5);   // "state"
-        assert_eq!(toks[1].span, 6..9);   // "Red"
+        assert_eq!(toks[0].span, 0..5); // "state"
+        assert_eq!(toks[1].span, 6..9); // "Red"
     }
 
     #[test]
@@ -423,12 +508,24 @@ mod tests {
     fn small_state_machine_lexes_end_to_end() {
         let source = "state_machine Tiny { initial state A { on T -> A } }";
         let toks = lex_ok(source);
-        assert_eq!(toks, vec![
-            Token::StateMachine, Token::Ident("Tiny".into()), Token::LBrace,
-            Token::Initial, Token::State, Token::Ident("A".into()), Token::LBrace,
-            Token::On, Token::Ident("T".into()), Token::Arrow, Token::Ident("A".into()),
-            Token::RBrace, Token::RBrace,
-        ]);
+        assert_eq!(
+            toks,
+            vec![
+                Token::StateMachine,
+                Token::Ident("Tiny".into()),
+                Token::LBrace,
+                Token::Initial,
+                Token::State,
+                Token::Ident("A".into()),
+                Token::LBrace,
+                Token::On,
+                Token::Ident("T".into()),
+                Token::Arrow,
+                Token::Ident("A".into()),
+                Token::RBrace,
+                Token::RBrace,
+            ]
+        );
     }
 
     #[test]
@@ -445,7 +542,10 @@ mod tests {
     #[test]
     fn integer_overflow_is_an_error_not_a_panic() {
         let (toks, errs) = tokenize("99999999999999999999999999");
-        assert!(toks.is_empty(), "no token should be produced for an overflowing int");
+        assert!(
+            toks.is_empty(),
+            "no token should be produced for an overflowing int"
+        );
         assert_eq!(errs.len(), 1);
     }
 }

@@ -102,11 +102,7 @@ fn render_machine(out: &mut String, m: &Machine, machine_idx: usize) {
     }
 
     if let Some(init) = m.initial {
-        let _ = writeln!(
-            out,
-            "    {prefix}__start -> {prefix}_s{};",
-            init.index(),
-        );
+        let _ = writeln!(out, "    {prefix}__start -> {prefix}_s{};", init.index(),);
     }
 
     // Transitions. Each state's effective transition list already has
@@ -147,7 +143,7 @@ fn render_machine(out: &mut String, m: &Machine, machine_idx: usize) {
 /// are dashed.
 fn emit_resolved_edge(out: &mut String, src: &str, dst: &str, t: &Transition) {
     let style = match t.origin {
-        HandlerOrigin::Local  => "solid",
+        HandlerOrigin::Local => "solid",
         HandlerOrigin::Global => "dashed",
     };
     let _ = writeln!(
@@ -194,10 +190,10 @@ fn edge_label(t: &Transition) -> String {
 fn pretty_expr(e: &Expr) -> String {
     match e {
         Expr::Lit(lit) => match &lit.value {
-            Lit::Bool(b)  => b.to_string(),
-            Lit::Int(i)   => i.to_string(),
+            Lit::Bool(b) => b.to_string(),
+            Lit::Int(i) => i.to_string(),
             Lit::Float(f) => format!("{f}"),
-            Lit::Str(s)   => format!("\"{s}\""),
+            Lit::Str(s) => format!("\"{s}\""),
         },
         Expr::Ident(s) => s.value.clone(),
         Expr::Unary { op, expr, .. } => match op {
@@ -206,13 +202,13 @@ fn pretty_expr(e: &Expr) -> String {
         Expr::Binary { op, lhs, rhs, .. } => {
             let sym = match op {
                 BinaryOp::And => "&&",
-                BinaryOp::Or  => "||",
-                BinaryOp::Eq  => "==",
+                BinaryOp::Or => "||",
+                BinaryOp::Eq => "==",
                 BinaryOp::Neq => "!=",
-                BinaryOp::Lt  => "<",
-                BinaryOp::Le  => "<=",
-                BinaryOp::Gt  => ">",
-                BinaryOp::Ge  => ">=",
+                BinaryOp::Lt => "<",
+                BinaryOp::Le => "<=",
+                BinaryOp::Gt => ">",
+                BinaryOp::Ge => ">=",
             };
             format!("{} {sym} {}", pretty_expr(lhs), pretty_expr(rhs))
         }
@@ -228,10 +224,10 @@ fn dot_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
-            '"'  => out.push_str("\\\""),
+            '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
-            _    => out.push(c),
+            _ => out.push(c),
         }
     }
     out
@@ -247,7 +243,7 @@ mod tests {
 
     fn dot(src: &str) -> String {
         let program = parse(src).expect("test source must parse");
-        let ir      = Ir::from_program(&program);
+        let ir = Ir::from_program(&program);
         render(&ir)
     }
 
@@ -268,8 +264,8 @@ mod tests {
             }
         "#);
         // Three state nodes are emitted with `circle` or `doublecircle`.
-        let node_count = out.matches("shape=circle").count()
-            + out.matches("shape=doublecircle").count();
+        let node_count =
+            out.matches("shape=circle").count() + out.matches("shape=doublecircle").count();
         assert_eq!(node_count, 3, "expected 3 state nodes:\n{out}");
         // Three labeled "Timer" edges.
         assert_eq!(out.matches("label=\"Timer\"").count(), 3);
@@ -298,7 +294,10 @@ mod tests {
                 state B { on E -> A }
             }
         "#);
-        assert!(!out.contains("__start"), "no initial state ⇒ no start arrow");
+        assert!(
+            !out.contains("__start"),
+            "no initial state ⇒ no start arrow"
+        );
     }
 
     #[test]

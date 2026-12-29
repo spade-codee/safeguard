@@ -41,14 +41,20 @@ use safeguard_ir::Ir;
 fn every_renderer_is_deterministic() {
     for (name, src) in ALL_EXAMPLES {
         let ir = ir_of(src);
-        let CFiles { header: h1, source: s1 } = render_c(&ir);
-        let CFiles { header: h2, source: s2 } = render_c(&ir);
+        let CFiles {
+            header: h1,
+            source: s1,
+        } = render_c(&ir);
+        let CFiles {
+            header: h2,
+            source: s2,
+        } = render_c(&ir);
         let tla1 = render_tla(&ir);
         let tla2 = render_tla(&ir);
         let dot1 = render_dot(&ir);
         let dot2 = render_dot(&ir);
-        assert_eq!(h1,   h2,   "C header not deterministic for {name}");
-        assert_eq!(s1,   s2,   "C source not deterministic for {name}");
+        assert_eq!(h1, h2, "C header not deterministic for {name}");
+        assert_eq!(s1, s2, "C source not deterministic for {name}");
         assert_eq!(tla1, tla2, "TLA+ not deterministic for {name}");
         assert_eq!(dot1, dot2, "DOT not deterministic for {name}");
     }
@@ -146,7 +152,7 @@ fn camel_to_upper_snake(s: &str) -> String {
 #[test]
 fn initial_state_agrees_across_backends() {
     let ir = ir_of(AUTOPILOT_LANE_CHANGE);
-    let m  = &ir.machines[0];
+    let m = &ir.machines[0];
     let initial = m
         .initial
         .map(|ix| m.state(ix).name.value.clone())
@@ -196,17 +202,15 @@ fn multi_machine_tla_unchanged_clauses_are_segregated() {
         state_machine One { initial state X { on E -> X } }
         state_machine Two { initial state Y { on E -> Y } }
     "#;
-    let ir  = ir_of(src);
+    let ir = ir_of(src);
     let tla = render_tla(&ir);
     // A `One_X_E_0` action body must list Two_state in its UNCHANGED.
-    let body_one = extract_action_body(&tla, "One_X_E_0")
-        .expect("expected One_X_E_0 action");
+    let body_one = extract_action_body(&tla, "One_X_E_0").expect("expected One_X_E_0 action");
     assert!(
         body_one.contains("Two_state"),
         "One's action must list Two_state as UNCHANGED, got:\n{body_one}",
     );
-    let body_two = extract_action_body(&tla, "Two_Y_E_0")
-        .expect("expected Two_Y_E_0 action");
+    let body_two = extract_action_body(&tla, "Two_Y_E_0").expect("expected Two_Y_E_0 action");
     assert!(
         body_two.contains("One_state"),
         "Two's action must list One_state as UNCHANGED, got:\n{body_two}",
@@ -218,9 +222,9 @@ fn multi_machine_tla_unchanged_clauses_are_segregated() {
 /// line. Returns `None` if the action is missing.
 fn extract_action_body<'a>(tla: &'a str, action: &str) -> Option<&'a str> {
     let header = format!("{action} ==");
-    let start  = tla.find(&header)?;
-    let rest   = &tla[start..];
-    let end    = rest.find("\n\n").unwrap_or(rest.len());
+    let start = tla.find(&header)?;
+    let rest = &tla[start..];
+    let end = rest.find("\n\n").unwrap_or(rest.len());
     Some(&rest[..end])
 }
 
@@ -233,8 +237,14 @@ fn double_pipeline_is_idempotent() {
     for (name, src) in ALL_EXAMPLES {
         let _ir_first = ir_of(src);
         let ir_second = ir_of(src);
-        let CFiles { header: h1, source: s1 } = render_c(&ir_second);
-        let CFiles { header: h2, source: s2 } = render_c(&ir_of(src));
+        let CFiles {
+            header: h1,
+            source: s1,
+        } = render_c(&ir_second);
+        let CFiles {
+            header: h2,
+            source: s2,
+        } = render_c(&ir_of(src));
         assert_eq!(h1, h2, "C header diverges across pipeline runs for {name}");
         assert_eq!(s1, s2, "C source diverges across pipeline runs for {name}");
     }

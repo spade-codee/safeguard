@@ -25,9 +25,9 @@ pub enum ParseError {
         /// Human-readable description of what the parser expected.
         expected: String,
         /// Human-readable description of what it actually saw.
-        found:    String,
+        found: String,
         /// Byte-range span of the offending token.
-        span:     Span,
+        span: Span,
     },
 
     /// The token stream ended while the parser still expected something.
@@ -36,7 +36,16 @@ pub enum ParseError {
         /// Human-readable description of what the parser expected.
         expected: String,
         /// One-byte span at the end of source, for diagnostic anchoring.
-        span:     Span,
+        span: Span,
+    },
+
+    /// An expression has too many operators and parentheses.
+    #[error("expression is too complex: at most {limit} operators and parentheses are allowed")]
+    ExpressionTooComplex {
+        /// The limit that was exceeded.
+        limit: usize,
+        /// Span of the token that exceeded it.
+        span: Span,
     },
 
     /// A numeric literal was malformed in a way the lexer couldn't catch
@@ -46,7 +55,7 @@ pub enum ParseError {
         /// Why the literal is invalid.
         reason: String,
         /// Span of the literal.
-        span:   Span,
+        span: Span,
     },
 }
 
@@ -54,10 +63,11 @@ impl ParseError {
     /// The span associated with this error.
     pub fn span(&self) -> &Span {
         match self {
-            ParseError::Lex(e)                          => e.span(),
-            ParseError::UnexpectedToken { span, .. }    => span,
-            ParseError::UnexpectedEof   { span, .. }    => span,
-            ParseError::InvalidLiteral  { span, .. }    => span,
+            ParseError::Lex(e) => e.span(),
+            ParseError::UnexpectedToken { span, .. } => span,
+            ParseError::UnexpectedEof { span, .. } => span,
+            ParseError::ExpressionTooComplex { span, .. } => span,
+            ParseError::InvalidLiteral { span, .. } => span,
         }
     }
 }

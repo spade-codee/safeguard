@@ -40,30 +40,31 @@ fn json_value(bytes: &[u8]) -> Value {
 
 #[tokio::test]
 async fn serves_index_html_at_root() {
-    let req = Request::builder()
-        .uri("/")
-        .body(Body::empty())
-        .unwrap();
+    let req = Request::builder().uri("/").body(Body::empty()).unwrap();
     let (status, body, headers) = send(app(), req).await;
     assert_eq!(status, StatusCode::OK);
     let body = String::from_utf8(body).unwrap();
     assert!(body.contains("<title>Safeguard"));
-    assert!(headers.iter().any(|(k, v)|
-        k == "content-type" && v.starts_with("text/html")));
+    assert!(headers
+        .iter()
+        .any(|(k, v)| k == "content-type" && v.starts_with("text/html")));
 }
 
 #[tokio::test]
 async fn serves_css_and_js() {
     for (path, ct_prefix) in &[
         ("/style.css", "text/css"),
-        ("/app.js",    "application/javascript"),
+        ("/app.js", "application/javascript"),
     ] {
         let req = Request::builder().uri(*path).body(Body::empty()).unwrap();
         let (status, _, headers) = send(app(), req).await;
         assert_eq!(status, StatusCode::OK, "GET {path}");
-        assert!(headers.iter().any(|(k, v)|
-                    k == "content-type" && v.starts_with(*ct_prefix)),
-                "{path} must serve {ct_prefix}, got headers={headers:?}");
+        assert!(
+            headers
+                .iter()
+                .any(|(k, v)| k == "content-type" && v.starts_with(*ct_prefix)),
+            "{path} must serve {ct_prefix}, got headers={headers:?}"
+        );
     }
 }
 
@@ -98,17 +99,24 @@ async fn examples_lists_all_four_bundled_programs() {
     let (status, body, _) = send(app(), req).await;
     assert_eq!(status, StatusCode::OK);
     let v = json_value(&body);
-    let arr = v.get("examples").and_then(|a| a.as_array()).expect("examples array");
+    let arr = v
+        .get("examples")
+        .and_then(|a| a.as_array())
+        .expect("examples array");
     assert_eq!(arr.len(), BUNDLED_EXAMPLES.len());
-    let names: Vec<&str> = arr.iter()
+    let names: Vec<&str> = arr
+        .iter()
         .map(|e| e.get("name").and_then(|n| n.as_str()).unwrap())
         .collect();
-    assert_eq!(names, [
-        "traffic_light",
-        "autopilot_lane_change",
-        "rocket_abort_system",
-        "elevator_controller",
-    ]);
+    assert_eq!(
+        names,
+        [
+            "traffic_light",
+            "autopilot_lane_change",
+            "rocket_abort_system",
+            "elevator_controller",
+        ]
+    );
     // Source must be returned verbatim — no trimming.
     let traffic_light_src = arr[0].get("source").and_then(|s| s.as_str()).unwrap();
     assert_eq!(traffic_light_src, BUNDLED_EXAMPLES[0].1);
@@ -122,17 +130,34 @@ async fn compile_clean_program_returns_artefacts() {
         .method(Method::POST)
         .uri("/api/compile")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "source": BUNDLED_EXAMPLES[0].1 }).to_string()))
+        .body(Body::from(
+            json!({ "source": BUNDLED_EXAMPLES[0].1 }).to_string(),
+        ))
         .unwrap();
     let (status, body, _) = send(app(), req).await;
     assert_eq!(status, StatusCode::OK);
     let v = json_value(&body);
-    assert_eq!(v.get("ok"),    Some(&Value::Bool(true)));
+    assert_eq!(v.get("ok"), Some(&Value::Bool(true)));
     assert_eq!(v.get("stage"), Some(&Value::String("ok".into())));
     let arts = v.get("artefacts").expect("artefacts present on clean");
-    assert!(arts.get("c_header").unwrap().as_str().unwrap().contains("SAFEGUARD_FSM_H"));
-    assert!(arts.get("tla").unwrap().as_str().unwrap().contains("MODULE Safeguard"));
-    assert!(arts.get("dot").unwrap().as_str().unwrap().starts_with("digraph"));
+    assert!(arts
+        .get("c_header")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("SAFEGUARD_FSM_H"));
+    assert!(arts
+        .get("tla")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("MODULE Safeguard"));
+    assert!(arts
+        .get("dot")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .starts_with("digraph"));
 }
 
 #[tokio::test]
@@ -141,15 +166,20 @@ async fn compile_rocket_returns_sg001_and_sg009_with_no_artefacts() {
         .method(Method::POST)
         .uri("/api/compile")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "source": BUNDLED_EXAMPLES[2].1 }).to_string()))
+        .body(Body::from(
+            json!({ "source": BUNDLED_EXAMPLES[2].1 }).to_string(),
+        ))
         .unwrap();
     let (status, body, _) = send(app(), req).await;
     assert_eq!(status, StatusCode::OK);
     let v = json_value(&body);
-    assert_eq!(v.get("ok"),        Some(&Value::Bool(false)));
-    assert_eq!(v.get("stage"),     Some(&Value::String("verify".into())));
+    assert_eq!(v.get("ok"), Some(&Value::Bool(false)));
+    assert_eq!(v.get("stage"), Some(&Value::String("verify".into())));
     assert_eq!(v.get("artefacts"), Some(&Value::Null));
-    let codes: Vec<&str> = v.get("diagnostics").and_then(|d| d.as_array()).unwrap()
+    let codes: Vec<&str> = v
+        .get("diagnostics")
+        .and_then(|d| d.as_array())
+        .unwrap()
         .iter()
         .map(|d| d.get("code").and_then(|c| c.as_str()).unwrap())
         .collect();
@@ -163,18 +193,21 @@ async fn compile_unparseable_input_returns_parse_stage_error() {
         .method(Method::POST)
         .uri("/api/compile")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "source": "@@@ not safeguard at all" }).to_string()))
+        .body(Body::from(
+            json!({ "source": "@@@ not safeguard at all" }).to_string(),
+        ))
         .unwrap();
     let (status, body, _) = send(app(), req).await;
     assert_eq!(status, StatusCode::OK);
     let v = json_value(&body);
-    assert_eq!(v.get("ok"),        Some(&Value::Bool(false)));
-    assert_eq!(v.get("stage"),     Some(&Value::String("parse".into())));
+    assert_eq!(v.get("ok"), Some(&Value::Bool(false)));
+    assert_eq!(v.get("stage"), Some(&Value::String("parse".into())));
     assert_eq!(v.get("artefacts"), Some(&Value::Null));
     let diags = v.get("diagnostics").and_then(|d| d.as_array()).unwrap();
     assert!(!diags.is_empty());
-    assert!(diags.iter().all(|d|
-        d.get("code").and_then(|c| c.as_str()) == Some("parse")));
+    assert!(diags
+        .iter()
+        .all(|d| d.get("code").and_then(|c| c.as_str()) == Some("parse")));
 }
 
 #[tokio::test]

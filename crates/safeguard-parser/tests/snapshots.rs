@@ -13,10 +13,10 @@
 
 use safeguard_parser::parse;
 
-const TRAFFIC_LIGHT:         &str = include_str!("../../../examples/traffic_light.sg");
+const TRAFFIC_LIGHT: &str = include_str!("../../../examples/traffic_light.sg");
 const AUTOPILOT_LANE_CHANGE: &str = include_str!("../../../examples/autopilot_lane_change.sg");
-const ROCKET_ABORT_SYSTEM:   &str = include_str!("../../../examples/rocket_abort_system.sg");
-const ELEVATOR_CONTROLLER:   &str = include_str!("../../../examples/elevator_controller.sg");
+const ROCKET_ABORT_SYSTEM: &str = include_str!("../../../examples/rocket_abort_system.sg");
+const ELEVATOR_CONTROLLER: &str = include_str!("../../../examples/elevator_controller.sg");
 
 /// Configure insta to strip byte-range spans from the snapshot output so
 /// trivial whitespace edits to the source files don't churn the
@@ -75,7 +75,7 @@ fn structure_counts_match_examples() {
     assert_eq!(autopilot.machines.len(), 1);
     assert_eq!(autopilot.machines[0].states.len(), 4);
     assert_eq!(autopilot.machines[0].globals.len(), 1);
-    assert_eq!(autopilot.sensors.len(),   7);
+    assert_eq!(autopilot.sensors.len(), 7);
     assert_eq!(autopilot.actuators.len(), 4);
 
     let rocket = parse(ROCKET_ABORT_SYSTEM).unwrap();

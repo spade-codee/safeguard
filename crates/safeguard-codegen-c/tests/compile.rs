@@ -18,10 +18,8 @@ use safeguard_codegen_c::{render, CFiles};
 use safeguard_ir::Ir;
 use safeguard_parser::parse;
 
-const TRAFFIC_LIGHT: &str =
-    include_str!("../../../examples/traffic_light.sg");
-const AUTOPILOT: &str =
-    include_str!("../../../examples/autopilot_lane_change.sg");
+const TRAFFIC_LIGHT: &str = include_str!("../../../examples/traffic_light.sg");
+const AUTOPILOT: &str = include_str!("../../../examples/autopilot_lane_change.sg");
 
 /// User-type header for the traffic_light example — empty, since
 /// `pedestrian_waiting` is already `bool`.
@@ -109,8 +107,8 @@ fn try_compile(name: &str, src: &str, user_types: &str, driver: &str) -> Option<
         return None;
     }
 
-    let program  = parse(src).expect("example must parse");
-    let ir       = Ir::from_program(&program);
+    let program = parse(src).expect("example must parse");
+    let ir = Ir::from_program(&program);
     let CFiles { header, source } = render(&ir);
 
     let dir: PathBuf = std::env::temp_dir().join(format!("safeguard-c-test-{name}"));
@@ -118,7 +116,7 @@ fn try_compile(name: &str, src: &str, user_types: &str, driver: &str) -> Option<
     fs::write(dir.join("safeguard_user_types.h"), user_types).expect("write user types");
     fs::write(dir.join("safeguard_fsm.h"), &header).expect("write header");
     fs::write(dir.join("safeguard_fsm.c"), &source).expect("write source");
-    fs::write(dir.join("driver.c"),        driver) .expect("write driver");
+    fs::write(dir.join("driver.c"), driver).expect("write driver");
 
     let status = Command::new(&cc)
         .arg("-std=c99")
@@ -127,7 +125,8 @@ fn try_compile(name: &str, src: &str, user_types: &str, driver: &str) -> Option<
         .arg("-Werror")
         .arg("-Wno-unused-parameter") // generated stubs leave parameters unused
         .arg("-Wno-empty-translation-unit")
-        .arg("-o").arg(dir.join("fsm"))
+        .arg("-o")
+        .arg(dir.join("fsm"))
         .arg(dir.join("driver.c"))
         .arg(dir.join("safeguard_fsm.c"))
         .status()

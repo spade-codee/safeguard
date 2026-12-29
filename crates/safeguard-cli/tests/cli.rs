@@ -33,7 +33,7 @@ fn example(name: &str) -> PathBuf {
 /// before each run so a previous failure does not leak into a re-run.
 fn fresh_tmp_dir(suffix: &str) -> PathBuf {
     let dir = repo_root().join("target").join("test-tmp").join(suffix);
-    let _   = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tmp dir");
     dir
 }
@@ -45,7 +45,11 @@ fn check_succeeds_on_clean_example() {
         .arg(example("traffic_light.sg"))
         .output()
         .expect("run safeguard check");
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("ok"),
         "stderr did not contain `ok`: {}",
@@ -67,7 +71,10 @@ fn check_fails_on_rocket_with_sg001_and_sg009() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("SG001"), "expected SG001 in:\n{stderr}");
     assert!(stderr.contains("SG009"), "expected SG009 in:\n{stderr}");
-    assert!(stderr.contains("verification failed"), "stderr was:\n{stderr}");
+    assert!(
+        stderr.contains("verification failed"),
+        "stderr was:\n{stderr}"
+    );
 }
 
 #[test]
@@ -79,18 +86,34 @@ fn compile_writes_all_four_artefacts() {
         .arg(example("traffic_light.sg"))
         .output()
         .expect("run safeguard compile");
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
-    for name in &["safeguard_fsm.h", "safeguard_fsm.c", "Safeguard.tla", "Safeguard.dot"] {
+    for name in &[
+        "safeguard_fsm.h",
+        "safeguard_fsm.c",
+        "Safeguard.tla",
+        "Safeguard.dot",
+    ] {
         let path = dir.join(name);
-        assert!(path.exists(), "expected `{}` to exist after compile", path.display());
+        assert!(
+            path.exists(),
+            "expected `{}` to exist after compile",
+            path.display()
+        );
         let body = std::fs::read_to_string(&path).expect("read artefact");
         assert!(!body.is_empty(), "{} is empty", path.display());
     }
 
     // Quick content cross-checks: each backend's signature lines.
     let header = std::fs::read_to_string(dir.join("safeguard_fsm.h")).unwrap();
-    assert!(header.contains("SAFEGUARD_FSM_H"), "header missing include guard");
+    assert!(
+        header.contains("SAFEGUARD_FSM_H"),
+        "header missing include guard"
+    );
     let tla = std::fs::read_to_string(dir.join("Safeguard.tla")).unwrap();
     assert!(tla.starts_with("---- MODULE Safeguard ----"));
     let dot = std::fs::read_to_string(dir.join("Safeguard.dot")).unwrap();
@@ -152,5 +175,8 @@ fn missing_file_produces_io_error_and_non_zero_exit() {
         .expect("run safeguard check");
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("reading"), "expected I/O context line in: {stderr}");
+    assert!(
+        stderr.contains("reading"),
+        "expected I/O context line in: {stderr}"
+    );
 }

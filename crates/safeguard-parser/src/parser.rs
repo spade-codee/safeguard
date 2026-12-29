@@ -19,14 +19,23 @@ use safeguard_lexer::{Span, SpannedToken, Token};
 use crate::ast::*;
 use crate::error::ParseError;
 
+/// Most operators and parentheses allowed in one expression.
+///
+/// Each one can add a level to the tree, and the parser and every later pass
+/// walk that tree recursively. Without a limit, a small hostile or generated
+/// file overflows the stack and aborts the compiler.
+const MAX_EXPR_SIZE: usize = 256;
+
 /// Internal parser state.
 ///
 /// The parser is single-pass and linear; `pos` is the index of the next
 /// token to consume.
 pub(crate) struct Parser<'a> {
-    tokens:     &'a [SpannedToken],
-    pos:        usize,
-    eof_span:   Span,
+    tokens: &'a [SpannedToken],
+    pos: usize,
+    eof_span: Span,
+    /// Operators and parentheses seen in the current expression.
+    expr_size: usize,
     /// Errors accumulated during parsing. Not exposed directly — callers
     /// receive them via the public `parse` API.
     pub(crate) errors: Vec<ParseError>,
@@ -37,7 +46,13 @@ impl<'a> Parser<'a> {
         // EOF span is a zero-width slice at the end of the source so a
         // "found end of file" diagnostic still anchors at the right line.
         let eof_span = source_len..source_len;
-        Self { tokens, pos: 0, eof_span, errors: Vec::new() }
+        Self {
+            tokens,
+            pos: 0,
+            eof_span,
+            expr_size: 0,
+            errors: Vec::new(),
+        }
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -49,7 +64,8 @@ impl<'a> Parser<'a> {
     }
 
     fn peek_span(&self) -> Span {
-        self.tokens.get(self.pos)
+        self.tokens
+            .get(self.pos)
             .map(|t| t.span.clone())
             .unwrap_or_else(|| self.eof_span.clone())
     }
@@ -65,9 +81,9 @@ impl<'a> Parser<'a> {
     /// True iff the next token equals `expected` ignoring payload fields.
     fn at(&self, expected: &Token) -> bool {
         match (self.peek(), expected) {
-            (Some(Token::Ident(_)),     Token::Ident(_))     => true,
-            (Some(Token::Int(_)),       Token::Int(_))       => true,
-            (Some(Token::Float(_)),     Token::Float(_))     => true,
+            (Some(Token::Ident(_)), Token::Ident(_)) => true,
+            (Some(Token::Int(_)), Token::Int(_)) => true,
+            (Some(Token::Float(_)), Token::Float(_)) => true,
             (Some(Token::StringLit(_)), Token::StringLit(_)) => true,
             (Some(t), e) => t == e,
             _ => false,
@@ -90,12 +106,12 @@ impl<'a> Parser<'a> {
         match self.tokens.get(self.pos) {
             Some(t) => self.errors.push(ParseError::UnexpectedToken {
                 expected: expected.to_string(),
-                found:    t.token.describe(),
-                span:     t.span.clone(),
+                found: t.token.describe(),
+                span: t.span.clone(),
             }),
             None => self.errors.push(ParseError::UnexpectedEof {
                 expected: expected.to_string(),
-                span:     self.eof_span.clone(),
+                span: self.eof_span.clone(),
             }),
         }
     }
@@ -117,11 +133,16 @@ impl<'a> Parser<'a> {
         let mut depth = 1_i32;
         while let Some(tok) = self.peek() {
             match tok {
-                Token::LBrace => { depth += 1; self.pos += 1; }
+                Token::LBrace => {
+                    depth += 1;
+                    self.pos += 1;
+                }
                 Token::RBrace => {
                     depth -= 1;
                     self.pos += 1;
-                    if depth == 0 { return; }
+                    if depth == 0 {
+                        return;
+                    }
                 }
                 _ => self.pos += 1,
             }
@@ -137,17 +158,17 @@ impl<'a> Parser<'a> {
         while let Some(tok) = self.peek() {
             let start_pos = self.pos;
             match tok {
-                Token::Sensor       => match self.parse_sensor_decl() {
+                Token::Sensor => match self.parse_sensor_decl() {
                     Some(s) => program.sensors.push(s),
-                    None    => self.synchronize_top_level(),
+                    None => self.synchronize_top_level(),
                 },
-                Token::Actuator     => match self.parse_actuator_decl() {
+                Token::Actuator => match self.parse_actuator_decl() {
                     Some(a) => program.actuators.push(a),
-                    None    => self.synchronize_top_level(),
+                    None => self.synchronize_top_level(),
                 },
                 Token::StateMachine => match self.parse_state_machine() {
                     Some(m) => program.machines.push(m),
-                    None    => self.synchronize_top_level(),
+                    None => self.synchronize_top_level(),
                 },
                 _ => {
                     self.error_here("`sensor`, `actuator`, or `state_machine`");
@@ -173,7 +194,7 @@ impl<'a> Parser<'a> {
         self.expect(&Token::Sensor, "`sensor`")?;
         let name = self.expect_ident("sensor name")?;
         self.expect(&Token::Colon, "`:` after sensor name")?;
-        let ty   = self.expect_ident("type name")?;
+        let ty = self.expect_ident("type name")?;
         let span = start..ty.span.end;
         Some(SensorDecl { name, ty, span })
     }
@@ -204,7 +225,7 @@ impl<'a> Parser<'a> {
     fn parse_param(&mut self) -> Option<Param> {
         let name = self.expect_param_name("parameter name")?;
         self.expect(&Token::Colon, "`:` between parameter name and type")?;
-        let ty   = self.expect_ident("parameter type")?;
+        let ty = self.expect_ident("parameter type")?;
         let span = name.span.start..ty.span.end;
         Some(Param { name, ty, span })
     }
@@ -215,12 +236,18 @@ impl<'a> Parser<'a> {
     /// keyword in this position is still a parse error.
     fn expect_param_name(&mut self, what: &str) -> Option<Spanned<String>> {
         match self.tokens.get(self.pos) {
-            Some(SpannedToken { token: Token::Ident(name), span }) => {
+            Some(SpannedToken {
+                token: Token::Ident(name),
+                span,
+            }) => {
                 let s = Spanned::new(name.clone(), span.clone());
                 self.pos += 1;
                 Some(s)
             }
-            Some(SpannedToken { token: Token::On, span }) => {
+            Some(SpannedToken {
+                token: Token::On,
+                span,
+            }) => {
                 let s = Spanned::new("on".to_string(), span.clone());
                 self.pos += 1;
                 Some(s)
@@ -242,22 +269,18 @@ impl<'a> Parser<'a> {
         let name = self.expect_ident("state-machine name")?;
         self.expect(&Token::LBrace, "`{` to open state-machine body")?;
 
-        let mut states  = Vec::new();
+        let mut states = Vec::new();
         let mut globals = Vec::new();
         while !self.at(&Token::RBrace) && self.peek().is_some() {
             match self.peek() {
-                Some(Token::Initial) | Some(Token::State) => {
-                    match self.parse_state() {
-                        Some(s) => states.push(s),
-                        None    => self.skip_to_close_brace(),
-                    }
-                }
-                Some(Token::Global) => {
-                    match self.parse_global_block() {
-                        Some(gs) => globals.extend(gs),
-                        None     => self.skip_to_close_brace(),
-                    }
-                }
+                Some(Token::Initial) | Some(Token::State) => match self.parse_state() {
+                    Some(s) => states.push(s),
+                    None => self.skip_to_close_brace(),
+                },
+                Some(Token::Global) => match self.parse_global_block() {
+                    Some(gs) => globals.extend(gs),
+                    None => self.skip_to_close_brace(),
+                },
                 _ => {
                     self.error_here("`state`, `initial state`, or `global`");
                     // Recover: skip one token and try again.
@@ -267,7 +290,12 @@ impl<'a> Parser<'a> {
         }
         let close = self.expect(&Token::RBrace, "`}` to close state-machine body")?;
         let span = start..close.span.end;
-        Some(StateMachine { name, states, globals, span })
+        Some(StateMachine {
+            name,
+            states,
+            globals,
+            span,
+        })
     }
 
     fn parse_state(&mut self) -> Option<State> {
@@ -282,30 +310,30 @@ impl<'a> Parser<'a> {
         self.expect(&Token::LBrace, "`{` to open state body")?;
 
         let mut requires_clauses = Vec::new();
-        let mut handlers         = Vec::new();
-        let mut entry_actions    = Vec::new();
-        let mut exit_actions     = Vec::new();
+        let mut handlers = Vec::new();
+        let mut entry_actions = Vec::new();
+        let mut exit_actions = Vec::new();
 
         while !self.at(&Token::RBrace) && self.peek().is_some() {
             match self.peek() {
                 Some(Token::Requires) => match self.parse_requires_block() {
                     Some(rs) => requires_clauses.extend(rs),
-                    None     => self.skip_to_close_brace(),
+                    None => self.skip_to_close_brace(),
                 },
                 Some(Token::On) => match self.parse_event_handler() {
                     Some(h) => handlers.push(h),
-                    None    => {
+                    None => {
                         // Re-sync at the next state-item start.
                         self.recover_to_next_state_item();
                     }
                 },
                 Some(Token::Entry) => match self.parse_action_block(&Token::Entry, "`entry`") {
                     Some(acts) => entry_actions = acts,
-                    None       => self.skip_to_close_brace(),
+                    None => self.skip_to_close_brace(),
                 },
                 Some(Token::Exit) => match self.parse_action_block(&Token::Exit, "`exit`") {
                     Some(acts) => exit_actions = acts,
-                    None       => self.skip_to_close_brace(),
+                    None => self.skip_to_close_brace(),
                 },
                 _ => {
                     self.error_here("`requires`, `on`, `entry`, `exit`, or `}`");
@@ -329,9 +357,10 @@ impl<'a> Parser<'a> {
 
     fn recover_to_next_state_item(&mut self) {
         while let Some(tok) = self.peek() {
-            if matches!(tok,
-                Token::On | Token::Entry | Token::Exit
-                | Token::Requires | Token::RBrace) {
+            if matches!(
+                tok,
+                Token::On | Token::Entry | Token::Exit | Token::Requires | Token::RBrace
+            ) {
                 return;
             }
             self.pos += 1;
@@ -345,10 +374,12 @@ impl<'a> Parser<'a> {
         while !self.at(&Token::RBrace) && self.peek().is_some() {
             match self.parse_event_handler() {
                 Some(h) => handlers.push(h),
-                None    => {
+                None => {
                     // Recover at the next `on` or the closing brace.
                     while let Some(tok) = self.peek() {
-                        if matches!(tok, Token::On | Token::RBrace) { break; }
+                        if matches!(tok, Token::On | Token::RBrace) {
+                            break;
+                        }
                         self.pos += 1;
                     }
                 }
@@ -369,7 +400,7 @@ impl<'a> Parser<'a> {
         while !self.at(&Token::RBrace) && self.peek().is_some() {
             match self.parse_requires_clause() {
                 Some(c) => clauses.push(c),
-                None    => {
+                None => {
                     // Recover at the next ident-then-colon, or close brace.
                     self.advance();
                 }
@@ -381,18 +412,24 @@ impl<'a> Parser<'a> {
 
     fn parse_requires_clause(&mut self) -> Option<RequiresClause> {
         let sensor = self.expect_ident("sensor name in `requires` clause")?;
-        let start  = sensor.span.start;
+        let start = sensor.span.start;
         self.expect(&Token::Colon, "`:` after sensor name")?;
         let (constraint, end) = match self.peek() {
             Some(Token::True) => {
                 let s = self.peek_span();
                 self.advance();
-                (RequiresConstraint::Bool(Spanned::new(true, s.clone())), s.end)
+                (
+                    RequiresConstraint::Bool(Spanned::new(true, s.clone())),
+                    s.end,
+                )
             }
             Some(Token::False) => {
                 let s = self.peek_span();
                 self.advance();
-                (RequiresConstraint::Bool(Spanned::new(false, s.clone())), s.end)
+                (
+                    RequiresConstraint::Bool(Spanned::new(false, s.clone())),
+                    s.end,
+                )
             }
             Some(Token::Int(_)) | Some(Token::Float(_)) => {
                 let lo = self.parse_num_lit("range lower bound")?;
@@ -400,24 +437,41 @@ impl<'a> Parser<'a> {
                 let hi = self.parse_num_lit("range upper bound")?;
                 let ty = self.expect_ident("type after range")?;
                 let end = ty.span.end;
-                (RequiresConstraint::Range { lo, hi, type_name: ty }, end)
+                (
+                    RequiresConstraint::Range {
+                        lo,
+                        hi,
+                        type_name: ty,
+                    },
+                    end,
+                )
             }
             _ => {
                 self.error_here("`true`, `false`, or a numeric range");
                 return None;
             }
         };
-        Some(RequiresClause { sensor, constraint, span: start..end })
+        Some(RequiresClause {
+            sensor,
+            constraint,
+            span: start..end,
+        })
     }
 
     fn parse_num_lit(&mut self, what: &str) -> Option<Spanned<NumLit>> {
         match self.tokens.get(self.pos) {
-            Some(SpannedToken { token: Token::Int(v), span }) => {
+            Some(SpannedToken {
+                token: Token::Int(v),
+                span,
+            }) => {
                 let s = span.clone();
                 self.pos += 1;
                 Some(Spanned::new(NumLit::Int(*v), s))
             }
-            Some(SpannedToken { token: Token::Float(v), span }) => {
+            Some(SpannedToken {
+                token: Token::Float(v),
+                span,
+            }) => {
                 let s = span.clone();
                 self.pos += 1;
                 Some(Spanned::new(NumLit::Float(*v), s))
@@ -479,14 +533,14 @@ impl<'a> Parser<'a> {
         let mut actions = Vec::new();
         let mut end = match &target {
             TransitionTarget::Unhandled(s) => s.end,
-            TransitionTarget::State(n)     => n.span.end,
+            TransitionTarget::State(n) => n.span.end,
         };
         if self.at(&Token::LBrace) {
             self.advance();
             while !self.at(&Token::RBrace) && self.peek().is_some() {
                 match self.parse_action_stmt() {
                     Some(a) => actions.push(a),
-                    None    => break,
+                    None => break,
                 }
             }
             let close = self.expect(&Token::RBrace, "`}` to close handler actions")?;
@@ -506,7 +560,7 @@ impl<'a> Parser<'a> {
     fn parse_event_param(&mut self) -> Option<EventParam> {
         let name = self.expect_param_name("event parameter name")?;
         self.expect(&Token::Colon, "`:` after parameter name")?;
-        let ty   = self.expect_ident("event parameter type")?;
+        let ty = self.expect_ident("event parameter type")?;
         let mut end = ty.span.end;
         let guard = if self.at(&Token::Where) {
             self.advance();
@@ -517,7 +571,12 @@ impl<'a> Parser<'a> {
             None
         };
         let span = name.span.start..end;
-        Some(EventParam { name, ty, guard, span })
+        Some(EventParam {
+            name,
+            ty,
+            guard,
+            span,
+        })
     }
 
     fn parse_action_block(&mut self, kw: &Token, what: &str) -> Option<Vec<ActionStmt>> {
@@ -527,7 +586,7 @@ impl<'a> Parser<'a> {
         while !self.at(&Token::RBrace) && self.peek().is_some() {
             match self.parse_action_stmt() {
                 Some(a) => out.push(a),
-                None    => break,
+                None => break,
             }
         }
         self.expect(&Token::RBrace, "`}` to close action block")?;
@@ -553,7 +612,11 @@ impl<'a> Parser<'a> {
         }
         let close = self.expect(&Token::RParen, "`)` to close actuator arguments")?;
         let span = start..close.span.end;
-        Some(ActionStmt { actuator, args, span })
+        Some(ActionStmt {
+            actuator,
+            args,
+            span,
+        })
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -564,16 +627,37 @@ impl<'a> Parser<'a> {
     // `<`/`<=`/`>`/`>=`, unary `!`, primary.
 
     fn parse_expr(&mut self) -> Option<Expr> {
+        self.expr_size = 0;
         self.parse_or()
+    }
+
+    /// Consume an operator or opening parenthesis, counting it towards
+    /// [`MAX_EXPR_SIZE`].
+    fn advance_in_expr(&mut self) -> Option<()> {
+        self.expr_size += 1;
+        if self.expr_size > MAX_EXPR_SIZE {
+            self.errors.push(ParseError::ExpressionTooComplex {
+                limit: MAX_EXPR_SIZE,
+                span: self.peek_span(),
+            });
+            return None;
+        }
+        self.advance();
+        Some(())
     }
 
     fn parse_or(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_and()?;
         while self.at(&Token::OrOr) {
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_and()?;
             let span = lhs.span().start..rhs.span().end;
-            lhs = Expr::Binary { op: BinaryOp::Or, lhs: Box::new(lhs), rhs: Box::new(rhs), span };
+            lhs = Expr::Binary {
+                op: BinaryOp::Or,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span,
+            };
         }
         Some(lhs)
     }
@@ -581,10 +665,15 @@ impl<'a> Parser<'a> {
     fn parse_and(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_eq()?;
         while self.at(&Token::AndAnd) {
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_eq()?;
             let span = lhs.span().start..rhs.span().end;
-            lhs = Expr::Binary { op: BinaryOp::And, lhs: Box::new(lhs), rhs: Box::new(rhs), span };
+            lhs = Expr::Binary {
+                op: BinaryOp::And,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span,
+            };
         }
         Some(lhs)
     }
@@ -594,13 +683,18 @@ impl<'a> Parser<'a> {
         loop {
             let op = match self.peek() {
                 Some(Token::EqEq) => BinaryOp::Eq,
-                Some(Token::Neq)  => BinaryOp::Neq,
+                Some(Token::Neq) => BinaryOp::Neq,
                 _ => break,
             };
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_cmp()?;
             let span = lhs.span().start..rhs.span().end;
-            lhs = Expr::Binary { op, lhs: Box::new(lhs), rhs: Box::new(rhs), span };
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span,
+            };
         }
         Some(lhs)
     }
@@ -615,10 +709,15 @@ impl<'a> Parser<'a> {
                 Some(Token::Ge) => BinaryOp::Ge,
                 _ => break,
             };
-            self.advance();
+            self.advance_in_expr()?;
             let rhs = self.parse_unary()?;
             let span = lhs.span().start..rhs.span().end;
-            lhs = Expr::Binary { op, lhs: Box::new(lhs), rhs: Box::new(rhs), span };
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span,
+            };
         }
         Some(lhs)
     }
@@ -626,10 +725,14 @@ impl<'a> Parser<'a> {
     fn parse_unary(&mut self) -> Option<Expr> {
         if self.at(&Token::Bang) {
             let start = self.peek_span().start;
-            self.advance();
+            self.advance_in_expr()?;
             let inner = self.parse_unary()?;
             let span = start..inner.span().end;
-            return Some(Expr::Unary { op: UnaryOp::Not, expr: Box::new(inner), span });
+            return Some(Expr::Unary {
+                op: UnaryOp::Not,
+                expr: Box::new(inner),
+                span,
+            });
         }
         self.parse_primary()
     }
@@ -638,19 +741,37 @@ impl<'a> Parser<'a> {
         let tok = self.tokens.get(self.pos)?;
         let span = tok.span.clone();
         match &tok.token {
-            Token::True       => { self.pos += 1; Some(Expr::Lit(Spanned::new(Lit::Bool(true),  span))) }
-            Token::False      => { self.pos += 1; Some(Expr::Lit(Spanned::new(Lit::Bool(false), span))) }
-            Token::Int(v)     => { let v = *v; self.pos += 1; Some(Expr::Lit(Spanned::new(Lit::Int(v),   span))) }
-            Token::Float(v)   => { let v = *v; self.pos += 1; Some(Expr::Lit(Spanned::new(Lit::Float(v), span))) }
-            Token::StringLit(s) => { let s = s.clone(); self.pos += 1; Some(Expr::Lit(Spanned::new(Lit::Str(s), span))) }
-            Token::Ident(name)  => {
+            Token::True => {
+                self.pos += 1;
+                Some(Expr::Lit(Spanned::new(Lit::Bool(true), span)))
+            }
+            Token::False => {
+                self.pos += 1;
+                Some(Expr::Lit(Spanned::new(Lit::Bool(false), span)))
+            }
+            Token::Int(v) => {
+                let v = *v;
+                self.pos += 1;
+                Some(Expr::Lit(Spanned::new(Lit::Int(v), span)))
+            }
+            Token::Float(v) => {
+                let v = *v;
+                self.pos += 1;
+                Some(Expr::Lit(Spanned::new(Lit::Float(v), span)))
+            }
+            Token::StringLit(s) => {
+                let s = s.clone();
+                self.pos += 1;
+                Some(Expr::Lit(Spanned::new(Lit::Str(s), span)))
+            }
+            Token::Ident(name) => {
                 let name = name.clone();
                 self.pos += 1;
                 Some(Expr::Ident(Spanned::new(name, span)))
             }
             Token::LParen => {
-                self.pos += 1;
-                let inner = self.parse_expr()?;
+                self.advance_in_expr()?;
+                let inner = self.parse_or()?;
                 self.expect(&Token::RParen, "`)` to close parenthesised expression")?;
                 Some(inner)
             }
@@ -669,7 +790,10 @@ impl<'a> Parser<'a> {
     /// span. Otherwise emit an `UnexpectedToken` error and return `None`.
     fn expect_ident(&mut self, what: &str) -> Option<Spanned<String>> {
         match self.tokens.get(self.pos) {
-            Some(SpannedToken { token: Token::Ident(name), span }) => {
+            Some(SpannedToken {
+                token: Token::Ident(name),
+                span,
+            }) => {
                 let s = Spanned::new(name.clone(), span.clone());
                 self.pos += 1;
                 Some(s)

@@ -11,20 +11,20 @@
 
 use safeguard_lexer::{tokenize, Token};
 
-const TRAFFIC_LIGHT:        &str = include_str!("../../../examples/traffic_light.sg");
+const TRAFFIC_LIGHT: &str = include_str!("../../../examples/traffic_light.sg");
 const AUTOPILOT_LANE_CHANGE: &str = include_str!("../../../examples/autopilot_lane_change.sg");
-const ROCKET_ABORT_SYSTEM:   &str = include_str!("../../../examples/rocket_abort_system.sg");
-const ELEVATOR_CONTROLLER:   &str = include_str!("../../../examples/elevator_controller.sg");
+const ROCKET_ABORT_SYSTEM: &str = include_str!("../../../examples/rocket_abort_system.sg");
+const ELEVATOR_CONTROLLER: &str = include_str!("../../../examples/elevator_controller.sg");
 
 /// Every example file must lex without errors. Semantic problems are
 /// caught later in the pipeline.
 #[test]
 fn all_examples_lex_without_errors() {
     for (name, source) in [
-        ("traffic_light.sg",         TRAFFIC_LIGHT),
+        ("traffic_light.sg", TRAFFIC_LIGHT),
         ("autopilot_lane_change.sg", AUTOPILOT_LANE_CHANGE),
-        ("rocket_abort_system.sg",   ROCKET_ABORT_SYSTEM),
-        ("elevator_controller.sg",   ELEVATOR_CONTROLLER),
+        ("rocket_abort_system.sg", ROCKET_ABORT_SYSTEM),
+        ("elevator_controller.sg", ELEVATOR_CONTROLLER),
     ] {
         let (toks, errs) = tokenize(source);
         assert!(errs.is_empty(), "{name} produced lex errors: {errs:?}");
@@ -38,16 +38,19 @@ fn all_examples_lex_without_errors() {
 fn traffic_light_prefix_matches_expected_tokens() {
     let (toks, _) = tokenize(TRAFFIC_LIGHT);
     let kinds: Vec<&Token> = toks.iter().map(|t| &t.token).take(8).collect();
-    assert_eq!(kinds, vec![
-        &Token::Sensor,
-        &Token::Ident("pedestrian_waiting".into()),
-        &Token::Colon,
-        &Token::Ident("bool".into()),
-        &Token::StateMachine,
-        &Token::Ident("TrafficLight".into()),
-        &Token::LBrace,
-        &Token::Initial,
-    ]);
+    assert_eq!(
+        kinds,
+        vec![
+            &Token::Sensor,
+            &Token::Ident("pedestrian_waiting".into()),
+            &Token::Colon,
+            &Token::Ident("bool".into()),
+            &Token::StateMachine,
+            &Token::Ident("TrafficLight".into()),
+            &Token::LBrace,
+            &Token::Initial,
+        ]
+    );
 }
 
 /// The autopilot example is the most syntactically dense of the four —
@@ -57,8 +60,11 @@ fn traffic_light_prefix_matches_expected_tokens() {
 #[test]
 fn autopilot_token_count_is_substantial() {
     let (toks, _) = tokenize(AUTOPILOT_LANE_CHANGE);
-    assert!(toks.len() > 200,
-        "autopilot example should produce >200 tokens, got {}", toks.len());
+    assert!(
+        toks.len() > 200,
+        "autopilot example should produce >200 tokens, got {}",
+        toks.len()
+    );
 }
 
 /// Range literal must lex as Float, DotDot, Float — this is the case
@@ -77,5 +83,8 @@ fn range_literals_appear_in_autopilot() {
             break;
         }
     }
-    assert!(saw_float_range, "expected at least one Float..Float range in autopilot example");
+    assert!(
+        saw_float_range,
+        "expected at least one Float..Float range in autopilot example"
+    );
 }

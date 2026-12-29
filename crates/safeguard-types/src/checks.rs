@@ -86,15 +86,15 @@ pub(crate) fn check_sg001(ir: &Ir) -> Vec<Diagnostic> {
                     continue;
                 }
                 diags.push(Diagnostic {
-                    code:     ErrorCode::SG001,
+                    code: ErrorCode::SG001,
                     severity: Severity::Error,
-                    message:  format!(
+                    message: format!(
                         "state `{}` does not handle event `{}`",
                         state.name.value, event
                     ),
                     labels: vec![Label {
-                        style:   LabelStyle::Primary,
-                        span:    state.name.span.clone(),
+                        style: LabelStyle::Primary,
+                        span: state.name.span.clone(),
                         message: format!("missing `on {event}` handler"),
                     }],
                     notes: vec![format!(
@@ -103,8 +103,8 @@ pub(crate) fn check_sg001(ir: &Ir) -> Vec<Diagnostic> {
                         m.name.value
                     )],
                     suggestion: Some(Suggestion {
-                        span:        state.span.clone(),
-                        message:     "add an explicit handler to acknowledge \
+                        span: state.span.clone(),
+                        message: "add an explicit handler to acknowledge \
                                       this event is intentional"
                             .to_string(),
                         replacement: format!("on {event} -> unhandled"),
@@ -139,19 +139,19 @@ pub(crate) fn check_sg002(ir: &Ir) -> Vec<Diagnostic> {
             }
             let state = m.state(nx);
             diags.push(Diagnostic {
-                code:     ErrorCode::SG002,
+                code: ErrorCode::SG002,
                 severity: Severity::Error,
-                message:  format!(
+                message: format!(
                     "state `{}` is unreachable from initial state `{}`",
                     state.name.value,
                     m.state(initial).name.value
                 ),
                 labels: vec![Label {
-                    style:   LabelStyle::Primary,
-                    span:    state.name.span.clone(),
+                    style: LabelStyle::Primary,
+                    span: state.name.span.clone(),
                     message: "no transition sequence reaches this state".to_string(),
                 }],
-                notes:      vec![],
+                notes: vec![],
                 suggestion: None,
             });
         }
@@ -175,18 +175,18 @@ pub(crate) fn check_sg003(ir: &Ir) -> Vec<Diagnostic> {
                 let suggestion = nearest_state_name(&name.value, m);
                 let notes = match suggestion {
                     Some(near) => vec![format!("did you mean `{near}`?")],
-                    None       => vec![],
+                    None => vec![],
                 };
                 diags.push(Diagnostic {
-                    code:     ErrorCode::SG003,
+                    code: ErrorCode::SG003,
                     severity: Severity::Error,
-                    message:  format!(
+                    message: format!(
                         "transition target `{}` is not a state in machine `{}`",
                         name.value, m.name.value
                     ),
                     labels: vec![Label {
-                        style:   LabelStyle::Primary,
-                        span:    name.span.clone(),
+                        style: LabelStyle::Primary,
+                        span: name.span.clone(),
                         message: format!("no state named `{}` is declared here", name.value),
                     }],
                     notes,
@@ -247,18 +247,18 @@ pub(crate) fn check_sg004(ir: &Ir) -> Vec<Diagnostic> {
             for req in &m.state(nx).requires {
                 let Some(sensor_ty) = sensor_types.get(req.sensor.value.as_str()) else {
                     diags.push(Diagnostic {
-                        code:     ErrorCode::SG004,
+                        code: ErrorCode::SG004,
                         severity: Severity::Error,
-                        message:  format!(
+                        message: format!(
                             "`requires` clause refers to unknown sensor `{}`",
                             req.sensor.value
                         ),
                         labels: vec![Label {
-                            style:   LabelStyle::Primary,
-                            span:    req.sensor.span.clone(),
+                            style: LabelStyle::Primary,
+                            span: req.sensor.span.clone(),
                             message: format!("`{}` is not declared as a sensor", req.sensor.value),
                         }],
-                        notes:      vec![],
+                        notes: vec![],
                         suggestion: None,
                     });
                     continue;
@@ -267,29 +267,29 @@ pub(crate) fn check_sg004(ir: &Ir) -> Vec<Diagnostic> {
                     RequiresConstraint::Range { type_name, .. } => {
                         if type_name.value != sensor_ty.value {
                             diags.push(Diagnostic {
-                                code:     ErrorCode::SG004,
+                                code: ErrorCode::SG004,
                                 severity: Severity::Error,
-                                message:  format!(
+                                message: format!(
                                     "`requires` range type `{}` does not match sensor `{}` \
                                      (declared `{}`)",
                                     type_name.value, req.sensor.value, sensor_ty.value
                                 ),
                                 labels: vec![
                                     Label {
-                                        style:   LabelStyle::Primary,
-                                        span:    type_name.span.clone(),
+                                        style: LabelStyle::Primary,
+                                        span: type_name.span.clone(),
                                         message: format!("expected `{}`", sensor_ty.value),
                                     },
                                     Label {
-                                        style:   LabelStyle::Secondary,
-                                        span:    sensor_ty.span.clone(),
+                                        style: LabelStyle::Secondary,
+                                        span: sensor_ty.span.clone(),
                                         message: format!(
                                             "sensor declared `{}` here",
                                             sensor_ty.value
                                         ),
                                     },
                                 ],
-                                notes:      vec![],
+                                notes: vec![],
                                 suggestion: None,
                             });
                         }
@@ -297,30 +297,30 @@ pub(crate) fn check_sg004(ir: &Ir) -> Vec<Diagnostic> {
                     RequiresConstraint::Bool(b) => {
                         if sensor_ty.value != "bool" {
                             diags.push(Diagnostic {
-                                code:     ErrorCode::SG004,
+                                code: ErrorCode::SG004,
                                 severity: Severity::Error,
-                                message:  format!(
+                                message: format!(
                                     "`requires` bool constraint cannot apply to sensor `{}` \
                                      (declared `{}`)",
                                     req.sensor.value, sensor_ty.value
                                 ),
                                 labels: vec![
                                     Label {
-                                        style:   LabelStyle::Primary,
-                                        span:    b.span.clone(),
+                                        style: LabelStyle::Primary,
+                                        span: b.span.clone(),
                                         message: "boolean constraint used on non-bool sensor"
                                             .to_string(),
                                     },
                                     Label {
-                                        style:   LabelStyle::Secondary,
-                                        span:    sensor_ty.span.clone(),
+                                        style: LabelStyle::Secondary,
+                                        span: sensor_ty.span.clone(),
                                         message: format!(
                                             "sensor declared `{}` here",
                                             sensor_ty.value
                                         ),
                                     },
                                 ],
-                                notes:      vec![],
+                                notes: vec![],
                                 suggestion: None,
                             });
                         }
@@ -341,8 +341,7 @@ pub(crate) fn check_sg004(ir: &Ir) -> Vec<Diagnostic> {
 /// the kind of bug Safeguard exists to prevent.
 pub(crate) fn check_sg005(ir: &Ir) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
-    let sensor_names: BTreeSet<&str> =
-        ir.sensors.iter().map(|s| s.name.value.as_str()).collect();
+    let sensor_names: BTreeSet<&str> = ir.sensors.iter().map(|s| s.name.value.as_str()).collect();
     for m in &ir.machines {
         for nx in m.graph.node_indices() {
             let state = m.state(nx);
@@ -357,8 +356,11 @@ pub(crate) fn check_sg005(ir: &Ir) -> Vec<Diagnostic> {
                 if t.origin == HandlerOrigin::Global {
                     continue;
                 }
-                let event_params: BTreeSet<&str> =
-                    t.event_params.iter().map(|p| p.name.value.as_str()).collect();
+                let event_params: BTreeSet<&str> = t
+                    .event_params
+                    .iter()
+                    .map(|p| p.name.value.as_str())
+                    .collect();
 
                 let mut guards: Vec<&Expr> = Vec::new();
                 if let Some(g) = &t.guard {
@@ -384,16 +386,16 @@ pub(crate) fn check_sg005(ir: &Ir) -> Vec<Diagnostic> {
                         continue;
                     }
                     diags.push(Diagnostic {
-                        code:     ErrorCode::SG005,
+                        code: ErrorCode::SG005,
                         severity: Severity::Error,
-                        message:  format!(
+                        message: format!(
                             "guard reads sensor `{}` which is not in state `{}`'s \
                              `requires` block",
                             id.value, state.name.value
                         ),
                         labels: vec![Label {
-                            style:   LabelStyle::Primary,
-                            span:    id.span.clone(),
+                            style: LabelStyle::Primary,
+                            span: id.span.clone(),
                             message: format!("sensor `{}` not constrained here", id.value),
                         }],
                         notes: vec![format!(
@@ -443,22 +445,17 @@ pub(crate) fn check_sg006_sg007(ir: &Ir) -> Vec<Diagnostic> {
         match initials.len() {
             0 => {
                 diags.push(Diagnostic {
-                    code:     ErrorCode::SG006,
+                    code: ErrorCode::SG006,
                     severity: Severity::Error,
-                    message:  format!(
-                        "state machine `{}` has no `initial state`",
-                        m.name.value
-                    ),
+                    message: format!("state machine `{}` has no `initial state`", m.name.value),
                     labels: vec![Label {
-                        style:   LabelStyle::Primary,
-                        span:    m.name.span.clone(),
+                        style: LabelStyle::Primary,
+                        span: m.name.span.clone(),
                         message: "this machine never declares an initial state".to_string(),
                     }],
-                    notes: vec![
-                        "exactly one state must be declared `initial state` so the \
+                    notes: vec!["exactly one state must be declared `initial state` so the \
                          generated FSM has a defined entry point"
-                            .to_string(),
-                    ],
+                        .to_string()],
                     suggestion: None,
                 });
             }
@@ -471,14 +468,17 @@ pub(crate) fn check_sg006_sg007(ir: &Ir) -> Vec<Diagnostic> {
                 for &ix in &initials[1..] {
                     let s = m.state(ix);
                     let mut labels = vec![Label {
-                        style:   LabelStyle::Primary,
-                        span:    s.initial_kw_span.clone().unwrap_or_else(|| s.name.span.clone()),
+                        style: LabelStyle::Primary,
+                        span: s
+                            .initial_kw_span
+                            .clone()
+                            .unwrap_or_else(|| s.name.span.clone()),
                         message: format!("`{}` is also marked initial", s.name.value),
                     }];
                     if let Some(kw) = &first_kw {
                         labels.push(Label {
-                            style:   LabelStyle::Secondary,
-                            span:    kw.clone(),
+                            style: LabelStyle::Secondary,
+                            span: kw.clone(),
                             message: format!(
                                 "first initial state `{}` declared here",
                                 first.name.value
@@ -486,9 +486,9 @@ pub(crate) fn check_sg006_sg007(ir: &Ir) -> Vec<Diagnostic> {
                         });
                     }
                     diags.push(Diagnostic {
-                        code:     ErrorCode::SG007,
+                        code: ErrorCode::SG007,
                         severity: Severity::Error,
-                        message:  format!(
+                        message: format!(
                             "state machine `{}` has multiple initial states",
                             m.name.value
                         ),
@@ -546,9 +546,9 @@ pub(crate) fn check_sg008(ir: &Ir) -> Vec<Diagnostic> {
                 };
                 if action.args.len() != actuator.params.len() {
                     diags.push(Diagnostic {
-                        code:     ErrorCode::SG008,
+                        code: ErrorCode::SG008,
                         severity: Severity::Error,
-                        message:  format!(
+                        message: format!(
                             "actuator `{}` expects {} argument{}, got {}",
                             actuator.name.value,
                             actuator.params.len(),
@@ -556,11 +556,11 @@ pub(crate) fn check_sg008(ir: &Ir) -> Vec<Diagnostic> {
                             action.args.len()
                         ),
                         labels: vec![Label {
-                            style:   LabelStyle::Primary,
-                            span:    action.span.clone(),
+                            style: LabelStyle::Primary,
+                            span: action.span.clone(),
                             message: "wrong number of arguments".to_string(),
                         }],
-                        notes:      vec![],
+                        notes: vec![],
                         suggestion: None,
                     });
                     continue;
@@ -574,9 +574,9 @@ pub(crate) fn check_sg008(ir: &Ir) -> Vec<Diagnostic> {
                         continue;
                     }
                     diags.push(Diagnostic {
-                        code:     ErrorCode::SG008,
+                        code: ErrorCode::SG008,
                         severity: Severity::Error,
-                        message:  format!(
+                        message: format!(
                             "argument {} to actuator `{}` has type `{}`, expected `{}`",
                             i + 1,
                             actuator.name.value,
@@ -585,17 +585,17 @@ pub(crate) fn check_sg008(ir: &Ir) -> Vec<Diagnostic> {
                         ),
                         labels: vec![
                             Label {
-                                style:   LabelStyle::Primary,
-                                span:    arg.span().clone(),
+                                style: LabelStyle::Primary,
+                                span: arg.span().clone(),
                                 message: format!("found `{actual}`"),
                             },
                             Label {
-                                style:   LabelStyle::Secondary,
-                                span:    expected.span.clone(),
+                                style: LabelStyle::Secondary,
+                                span: expected.span.clone(),
                                 message: format!("parameter declared `{}` here", expected.value),
                             },
                         ],
-                        notes:      vec![],
+                        notes: vec![],
                         suggestion: None,
                     });
                 }
@@ -620,10 +620,10 @@ fn infer_type(
     match e {
         Expr::Lit(s) => Some(
             match &s.value {
-                Lit::Bool(_)  => "bool",
-                Lit::Int(_)   => "int",
+                Lit::Bool(_) => "bool",
+                Lit::Int(_) => "int",
                 Lit::Float(_) => "float",
-                Lit::Str(_)   => "string",
+                Lit::Str(_) => "string",
             }
             .to_string(),
         ),
@@ -649,10 +649,7 @@ fn types_match(expected: &str, actual: &str) -> bool {
         return true;
     }
     let canonical = matches!(expected, "bool" | "string" | "int" | "float");
-    if !canonical && (actual == "int" || actual == "float") {
-        return true;
-    }
-    false
+    !canonical && (actual == "int" || actual == "float")
 }
 
 // ─── SG009 — deadlock SCCs ────────────────────────────────────────────
@@ -683,9 +680,9 @@ pub(crate) fn check_sg009(ir: &Ir) -> Vec<Diagnostic> {
             }
             // Terminal iff no member of the SCC has an outgoing edge
             // to a node outside the SCC.
-            let is_terminal = !scc.iter().any(|&n| {
-                m.graph.neighbors(n).any(|nb| !members.contains(&nb))
-            });
+            let is_terminal = !scc
+                .iter()
+                .any(|&n| m.graph.neighbors(n).any(|nb| !members.contains(&nb)));
             if !is_terminal {
                 continue;
             }
@@ -695,8 +692,8 @@ pub(crate) fn check_sg009(ir: &Ir) -> Vec<Diagnostic> {
             ordered.sort_by_key(|n| m.state(*n).name.span.start);
             let primary = m.state(ordered[0]);
             let mut labels = vec![Label {
-                style:   LabelStyle::Primary,
-                span:    primary.name.span.clone(),
+                style: LabelStyle::Primary,
+                span: primary.name.span.clone(),
                 message: format!(
                     "no transition from this state leads back to `{}`",
                     m.state(initial).name.value
@@ -705,8 +702,8 @@ pub(crate) fn check_sg009(ir: &Ir) -> Vec<Diagnostic> {
             for &n in &ordered[1..] {
                 let s = m.state(n);
                 labels.push(Label {
-                    style:   LabelStyle::Secondary,
-                    span:    s.name.span.clone(),
+                    style: LabelStyle::Secondary,
+                    span: s.name.span.clone(),
                     message: format!("also trapped: `{}`", s.name.value),
                 });
             }
@@ -716,9 +713,9 @@ pub(crate) fn check_sg009(ir: &Ir) -> Vec<Diagnostic> {
                 .collect();
             let many = ordered.len() > 1;
             diags.push(Diagnostic {
-                code:     ErrorCode::SG009,
+                code: ErrorCode::SG009,
                 severity: Severity::Error,
-                message:  format!(
+                message: format!(
                     "deadlock: state{} {} cannot reach the initial state `{}`",
                     if many { "s" } else { "" },
                     names.join(", "),
