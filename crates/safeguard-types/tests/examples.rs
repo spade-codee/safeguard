@@ -13,14 +13,14 @@ use safeguard_ir::Ir;
 use safeguard_parser::parse;
 use safeguard_types::{verify, Diagnostic, ErrorCode};
 
-const TRAFFIC_LIGHT:         &str = include_str!("../../../examples/traffic_light.sg");
+const TRAFFIC_LIGHT: &str = include_str!("../../../examples/traffic_light.sg");
 const AUTOPILOT_LANE_CHANGE: &str = include_str!("../../../examples/autopilot_lane_change.sg");
-const ROCKET_ABORT_SYSTEM:   &str = include_str!("../../../examples/rocket_abort_system.sg");
-const ELEVATOR_CONTROLLER:   &str = include_str!("../../../examples/elevator_controller.sg");
+const ROCKET_ABORT_SYSTEM: &str = include_str!("../../../examples/rocket_abort_system.sg");
+const ELEVATOR_CONTROLLER: &str = include_str!("../../../examples/elevator_controller.sg");
 
 fn diagnose(src: &str) -> Vec<Diagnostic> {
     let program = parse(src).expect("example must parse");
-    let ir      = Ir::from_program(&program);
+    let ir = Ir::from_program(&program);
     verify(&ir)
 }
 

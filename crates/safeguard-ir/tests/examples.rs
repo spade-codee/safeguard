@@ -11,10 +11,10 @@ use petgraph::algo::tarjan_scc;
 use safeguard_ir::{HandlerOrigin, Ir, TransitionTargetRef};
 use safeguard_parser::parse;
 
-const TRAFFIC_LIGHT:         &str = include_str!("../../../examples/traffic_light.sg");
+const TRAFFIC_LIGHT: &str = include_str!("../../../examples/traffic_light.sg");
 const AUTOPILOT_LANE_CHANGE: &str = include_str!("../../../examples/autopilot_lane_change.sg");
-const ROCKET_ABORT_SYSTEM:   &str = include_str!("../../../examples/rocket_abort_system.sg");
-const ELEVATOR_CONTROLLER:   &str = include_str!("../../../examples/elevator_controller.sg");
+const ROCKET_ABORT_SYSTEM: &str = include_str!("../../../examples/rocket_abort_system.sg");
+const ELEVATOR_CONTROLLER: &str = include_str!("../../../examples/elevator_controller.sg");
 
 fn build(src: &str) -> Ir {
     let program = parse(src).expect("example must parse");
@@ -24,11 +24,11 @@ fn build(src: &str) -> Ir {
 #[test]
 fn traffic_light_graph_shape() {
     let ir = build(TRAFFIC_LIGHT);
-    let m  = &ir.machines[0];
+    let m = &ir.machines[0];
 
     assert_eq!(m.graph.node_count(), 3);
     assert_eq!(m.graph.edge_count(), 3); // Red→Green→Yellow→Red
-    assert_eq!(m.events.len(),       1); // just "Timer"
+    assert_eq!(m.events.len(), 1); // just "Timer"
     assert!(m.events.contains("Timer"));
     assert_eq!(m.state(m.initial.unwrap()).name.value, "Red");
 }
@@ -36,12 +36,12 @@ fn traffic_light_graph_shape() {
 #[test]
 fn autopilot_globals_apply_to_every_state() {
     let ir = build(AUTOPILOT_LANE_CHANGE);
-    let m  = &ir.machines[0];
+    let m = &ir.machines[0];
 
     // Four states; every state inherits the global `on PowerLoss -> Idle`
     // because no state declares a local PowerLoss handler.
     assert_eq!(m.graph.node_count(), 4);
-    assert_eq!(m.globals.len(),      1);
+    assert_eq!(m.globals.len(), 1);
 
     let idle_ix = m.state_by_name("Idle").unwrap();
     for ix in m.graph.node_indices() {
@@ -67,7 +67,7 @@ fn rocket_abort_parses_and_records_unhandled_or_undefined() {
     // the verifier's concern — what matters at IR level is that the
     // build did not lose nodes.)
     let ir = build(ROCKET_ABORT_SYSTEM);
-    let m  = &ir.machines[0];
+    let m = &ir.machines[0];
     assert_eq!(m.graph.node_count(), 5);
     assert!(m.initial.is_some());
 }
@@ -77,12 +77,12 @@ fn elevator_has_an_scc_without_a_path_back_to_idle() {
     // SG009's whole reason for existing. The elevator's DoorClosing /
     // DoorOpen pair forms an SCC with no edge back to Idle.
     let ir = build(ELEVATOR_CONTROLLER);
-    let m  = &ir.machines[0];
+    let m = &ir.machines[0];
 
     assert_eq!(m.graph.node_count(), 6);
 
     let idle_ix = m.state_by_name("Idle").unwrap();
-    let sccs    = tarjan_scc(&m.graph);
+    let sccs = tarjan_scc(&m.graph);
 
     // There must be at least one SCC that (a) does not contain Idle
     // and (b) has no outgoing edge to any node outside itself — that
@@ -90,11 +90,9 @@ fn elevator_has_an_scc_without_a_path_back_to_idle() {
     let deadlock = sccs.iter().any(|scc| {
         let in_scc: std::collections::HashSet<_> = scc.iter().copied().collect();
         let contains_idle = in_scc.contains(&idle_ix);
-        let escapes = scc.iter().any(|&n| {
-            m.graph
-                .neighbors(n)
-                .any(|nb| !in_scc.contains(&nb))
-        });
+        let escapes = scc
+            .iter()
+            .any(|&n| m.graph.neighbors(n).any(|nb| !in_scc.contains(&nb)));
         !contains_idle && !escapes
     });
     assert!(deadlock, "elevator should expose a trap SCC, got {sccs:?}");

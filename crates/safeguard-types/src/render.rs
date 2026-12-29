@@ -36,7 +36,10 @@ pub fn render(diags: &[Diagnostic], source_name: &str, source: &str) -> String {
     let mut buf: NoColor<Vec<u8>> = NoColor::new(Vec::new());
     emit_all(diags, source_name, source, &mut buf);
     String::from_utf8(buf.into_inner()).unwrap_or_else(|e| {
-        format!("[render: non-UTF-8 output ({} bytes)]", e.into_bytes().len())
+        format!(
+            "[render: non-UTF-8 output ({} bytes)]",
+            e.into_bytes().len()
+        )
     })
 }
 
@@ -46,7 +49,10 @@ pub fn render_ansi(diags: &[Diagnostic], source_name: &str, source: &str) -> Str
     let mut buf: Ansi<Vec<u8>> = Ansi::new(Vec::new());
     emit_all(diags, source_name, source, &mut buf);
     String::from_utf8(buf.into_inner()).unwrap_or_else(|e| {
-        format!("[render: non-UTF-8 output ({} bytes)]", e.into_bytes().len())
+        format!(
+            "[render: non-UTF-8 output ({} bytes)]",
+            e.into_bytes().len()
+        )
     })
 }
 
@@ -76,12 +82,9 @@ fn emit_all<W: term::termcolor::WriteColor>(
 /// equivalent. The conversion is direct; codespan has no concept of
 /// our [`Suggestion`] so that is handled separately by
 /// [`write_suggestion`].
-fn to_codespan(
-    d: &Diagnostic,
-    file_id: usize,
-) -> CDiag<usize> {
+fn to_codespan(d: &Diagnostic, file_id: usize) -> CDiag<usize> {
     let severity = match d.severity {
-        Severity::Error   => CSeverity::Error,
+        Severity::Error => CSeverity::Error,
         Severity::Warning => CSeverity::Warning,
     };
     let mut cdiag = CDiag::new(severity)
@@ -92,7 +95,7 @@ fn to_codespan(
         .iter()
         .map(|l| {
             let cstyle = match l.style {
-                LabelStyle::Primary   => CLabelStyle::Primary,
+                LabelStyle::Primary => CLabelStyle::Primary,
                 LabelStyle::Secondary => CLabelStyle::Secondary,
             };
             CLabel::new(cstyle, file_id, l.span.clone()).with_message(&l.message)

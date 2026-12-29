@@ -53,7 +53,7 @@ fn every_example_renders_to_expected_artefacts() {
 
         insta::assert_snapshot!(format!("{name}__c_header"), header);
         insta::assert_snapshot!(format!("{name}__c_source"), source);
-        insta::assert_snapshot!(format!("{name}__tla"),      tla);
-        insta::assert_snapshot!(format!("{name}__dot"),      dot);
+        insta::assert_snapshot!(format!("{name}__tla"), tla);
+        insta::assert_snapshot!(format!("{name}__dot"), dot);
     }
 }

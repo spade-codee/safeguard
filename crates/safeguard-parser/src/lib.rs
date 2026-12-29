@@ -92,8 +92,7 @@ pub fn parse(source: &str) -> Result<Program, Vec<ParseError>> {
     let mut parser = Parser::new(&tokens, source.len());
     let program = parser.parse_program();
 
-    let mut errors: Vec<ParseError> =
-        lex_errors.into_iter().map(ParseError::from).collect();
+    let mut errors: Vec<ParseError> = lex_errors.into_iter().map(ParseError::from).collect();
     errors.extend(parser.errors);
 
     if errors.is_empty() {
@@ -107,7 +106,9 @@ pub fn parse(source: &str) -> Result<Program, Vec<ParseError>> {
 // without `.value` clutter on `Spanned<NumLit>`.
 #[cfg(test)]
 impl<T> ast::Spanned<T> {
-    fn value(&self) -> &T { &self.value }
+    fn value(&self) -> &T {
+        &self.value
+    }
 }
 
 // ─── Unit tests ─────────────────────────────────────────────────────
@@ -137,7 +138,7 @@ mod tests {
         let p = parse("sensor speed: speed_kph").unwrap();
         assert_eq!(p.sensors.len(), 1);
         assert_eq!(p.sensors[0].name.value, "speed");
-        assert_eq!(p.sensors[0].ty.value,   "speed_kph");
+        assert_eq!(p.sensors[0].ty.value, "speed_kph");
     }
 
     #[test]
@@ -154,7 +155,7 @@ mod tests {
         assert_eq!(a.name.value, "alert_driver");
         assert_eq!(a.params.len(), 1);
         assert_eq!(a.params[0].name.value, "msg");
-        assert_eq!(a.params[0].ty.value,   "string");
+        assert_eq!(a.params[0].ty.value, "string");
     }
 
     #[test]
@@ -188,8 +189,8 @@ mod tests {
         assert_eq!(req.sensor.value, "speed");
         match &req.constraint {
             RequiresConstraint::Range { lo, hi, type_name } => {
-                assert_eq!(*lo.value(),         NumLit::Float(0.0));
-                assert_eq!(*hi.value(),         NumLit::Float(200.0));
+                assert_eq!(*lo.value(), NumLit::Float(0.0));
+                assert_eq!(*hi.value(), NumLit::Float(200.0));
                 assert_eq!(type_name.value, "speed_kph");
             }
             _ => panic!("expected a Range constraint"),
@@ -227,7 +228,7 @@ mod tests {
         assert_eq!(h.event.value, "BlinkerTimeout");
         assert_eq!(h.event_params.len(), 1);
         assert_eq!(h.event_params[0].name.value, "duration");
-        assert_eq!(h.event_params[0].ty.value,   "duration_ms");
+        assert_eq!(h.event_params[0].ty.value, "duration_ms");
         assert!(h.event_params[0].guard.is_some());
     }
 
@@ -242,7 +243,13 @@ mod tests {
         "#;
         let p = parse(src).unwrap();
         let h = &p.machines[0].states[0].handlers[0];
-        assert!(matches!(h.guard, Some(Expr::Binary { op: BinaryOp::And, .. })));
+        assert!(matches!(
+            h.guard,
+            Some(Expr::Binary {
+                op: BinaryOp::And,
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -275,7 +282,7 @@ mod tests {
         let s = &p.machines[0].states[0];
         assert_eq!(s.entry_actions.len(), 1);
         assert_eq!(s.entry_actions[0].actuator.value, "set_blinker");
-        assert_eq!(s.exit_actions.len(),  1);
+        assert_eq!(s.exit_actions.len(), 1);
     }
 
     #[test]
@@ -304,9 +311,15 @@ mod tests {
         let p = parse(src).unwrap();
         let guard = p.machines[0].states[0].handlers[0].guard.as_ref().unwrap();
         match guard {
-            Expr::Binary { op: BinaryOp::Or, rhs, .. } => {
+            Expr::Binary {
+                op: BinaryOp::Or,
+                rhs,
+                ..
+            } => {
                 match rhs.as_ref() {
-                    Expr::Binary { op: BinaryOp::And, .. } => {} // good
+                    Expr::Binary {
+                        op: BinaryOp::And, ..
+                    } => {} // good
                     _ => panic!("expected (a || (b && c)), got wrong shape"),
                 }
             }
@@ -326,9 +339,15 @@ mod tests {
         let p = parse(src).unwrap();
         let guard = p.machines[0].states[0].handlers[0].guard.as_ref().unwrap();
         match guard {
-            Expr::Binary { op: BinaryOp::And, lhs, .. } => {
+            Expr::Binary {
+                op: BinaryOp::And,
+                lhs,
+                ..
+            } => {
                 match lhs.as_ref() {
-                    Expr::Binary { op: BinaryOp::Or, .. } => {} // good
+                    Expr::Binary {
+                        op: BinaryOp::Or, ..
+                    } => {} // good
                     _ => panic!("expected ((a || b) && c)"),
                 }
             }
@@ -348,8 +367,18 @@ mod tests {
         let p = parse(src).unwrap();
         let guard = p.machines[0].states[0].handlers[0].guard.as_ref().unwrap();
         match guard {
-            Expr::Binary { op: BinaryOp::And, lhs, .. } => {
-                assert!(matches!(lhs.as_ref(), Expr::Unary { op: UnaryOp::Not, .. }));
+            Expr::Binary {
+                op: BinaryOp::And,
+                lhs,
+                ..
+            } => {
+                assert!(matches!(
+                    lhs.as_ref(),
+                    Expr::Unary {
+                        op: UnaryOp::Not,
+                        ..
+                    }
+                ));
             }
             _ => panic!("expected an And"),
         }
@@ -382,8 +411,9 @@ mod tests {
     #[test]
     fn error_reports_unexpected_eof() {
         let errs = parse("state_machine M {").unwrap_err();
-        let saw_eof = errs.iter().any(|e| matches!(e, ParseError::UnexpectedEof { .. }));
+        let saw_eof = errs
+            .iter()
+            .any(|e| matches!(e, ParseError::UnexpectedEof { .. }));
         assert!(saw_eof, "expected at least one UnexpectedEof; got {errs:?}");
     }
 }
-

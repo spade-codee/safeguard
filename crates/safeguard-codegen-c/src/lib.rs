@@ -56,9 +56,7 @@ use std::fmt::Write;
 
 use petgraph::graph::NodeIndex;
 use safeguard_ir::{HandlerOrigin, Ir, Machine, StateNode, Transition, TransitionTargetRef};
-use safeguard_parser::ast::{
-    ActionStmt, ActuatorDecl, BinaryOp, Expr, Lit, SensorDecl, UnaryOp,
-};
+use safeguard_parser::ast::{ActionStmt, ActuatorDecl, BinaryOp, Expr, Lit, SensorDecl, UnaryOp};
 
 /// The header / source pair emitted for one Safeguard program.
 ///
@@ -93,7 +91,7 @@ pub fn render(ir: &Ir) -> CFiles {
 /// Lightweight per-call context. Memoises the sensor table so guard /
 /// action rendering can ask "is this ident a sensor?" in O(log n).
 struct Emitter<'a> {
-    ir:           &'a Ir,
+    ir: &'a Ir,
     sensor_types: BTreeMap<&'a str, &'a str>,
 }
 
@@ -102,9 +100,9 @@ struct Emitter<'a> {
 /// helpers. Keeps the helper signatures short and the clippy
 /// `too_many_arguments` lint satisfied.
 struct MachineCtx<'a> {
-    m:     &'a Machine,
-    m_lc:  String,
-    m_uc:  String,
+    m: &'a Machine,
+    m_lc: String,
+    m_uc: String,
     mname: &'a str,
 }
 
@@ -142,8 +140,14 @@ impl<'a> Emitter<'a> {
         let _ = writeln!(out, "#include <stdbool.h>");
         let _ = writeln!(out, "#include <stdint.h>");
         let _ = writeln!(out);
-        let _ = writeln!(out, "/* The firmware must provide this header before compilation,");
-        let _ = writeln!(out, " * declaring any user-defined sensor / actuator type used");
+        let _ = writeln!(
+            out,
+            "/* The firmware must provide this header before compilation,"
+        );
+        let _ = writeln!(
+            out,
+            " * declaring any user-defined sensor / actuator type used"
+        );
         let _ = writeln!(out, " * below (e.g. typedef double speed_kph;).");
         let _ = writeln!(out, " */");
         let _ = writeln!(out, "#include \"safeguard_user_types.h\"");
@@ -182,7 +186,7 @@ impl<'a> Emitter<'a> {
 
     fn emit_machine_source(&self, out: &mut String, m: &Machine) {
         let mname = &m.name.value;
-        let m_lc  = pascal_to_snake(mname);
+        let m_lc = pascal_to_snake(mname);
         let _ = writeln!(out, "/* ─── Machine: {mname} ─── */");
         let _ = writeln!(out);
         self.emit_event_name_helper(out, m, &m_lc);
@@ -224,10 +228,13 @@ impl<'a> Emitter<'a> {
                 // No initial state. SG006 was raised; emit a no-op so
                 // the binary still links if the verifier is bypassed.
                 let _ = writeln!(out, "    (void)ctx;");
-                let _ = writeln!(out, "    /* No initial state declared (Safeguard SG006). */");
+                let _ = writeln!(
+                    out,
+                    "    /* No initial state declared (Safeguard SG006). */"
+                );
             }
             Some(init_ix) => {
-                let s        = m.state(init_ix);
+                let s = m.state(init_ix);
                 let state_uc = pascal_to_screaming_snake(&s.name.value);
                 let _ = writeln!(out, "    ctx->state = SG_{m_uc}_STATE_{state_uc};");
                 if !s.entry_actions.is_empty() {
@@ -261,15 +268,15 @@ impl<'a> Emitter<'a> {
         let _ = writeln!(out);
     }
 
-    fn emit_state_case(
-        &self,
-        out: &mut String,
-        ctx: &MachineCtx<'_>,
-        nx:  NodeIndex,
-    ) {
-        let MachineCtx { m, m_lc, m_uc, mname } = ctx;
-        let s        = m.state(nx);
-        let sname    = &s.name.value;
+    fn emit_state_case(&self, out: &mut String, ctx: &MachineCtx<'_>, nx: NodeIndex) {
+        let MachineCtx {
+            m,
+            m_lc,
+            m_uc,
+            mname,
+        } = ctx;
+        let s = m.state(nx);
+        let sname = &s.name.value;
         let state_uc = pascal_to_screaming_snake(sname);
         let _ = writeln!(out, "        case SG_{m_uc}_STATE_{state_uc}: {{");
 
@@ -320,10 +327,10 @@ impl<'a> Emitter<'a> {
     /// for the same event with different guards.
     fn emit_event_group(
         &self,
-        out:    &mut String,
-        ctx:    &MachineCtx<'_>,
+        out: &mut String,
+        ctx: &MachineCtx<'_>,
         source: &StateNode,
-        group:  &[&Transition],
+        group: &[&Transition],
     ) {
         let MachineCtx { m_lc, mname, .. } = ctx;
         let sname = source.name.value.as_str();
@@ -370,15 +377,18 @@ impl<'a> Emitter<'a> {
     /// `unhandled` and `Undefined` targets short-circuit.
     fn emit_transition_body(
         &self,
-        out:    &mut String,
-        ctx:    &MachineCtx<'_>,
+        out: &mut String,
+        ctx: &MachineCtx<'_>,
         source: &StateNode,
-        t:      &Transition,
+        t: &Transition,
         indent: &str,
     ) {
         let MachineCtx { m, m_uc, mname, .. } = ctx;
         if !t.event_params.is_empty() {
-            let _ = writeln!(out, "{indent}/* event parameters: not yet plumbed into dispatch (v1 limitation) */");
+            let _ = writeln!(
+                out,
+                "{indent}/* event parameters: not yet plumbed into dispatch (v1 limitation) */"
+            );
         }
         if matches!(t.origin, HandlerOrigin::Global) {
             let _ = writeln!(out, "{indent}/* inherited from global block */");
@@ -387,7 +397,7 @@ impl<'a> Emitter<'a> {
         match &t.target {
             TransitionTargetRef::State(target_ix) => {
                 let target_state = &m.state(*target_ix).name.value;
-                let target_uc    = pascal_to_screaming_snake(target_state);
+                let target_uc = pascal_to_screaming_snake(target_state);
                 // Exit actions of the source state — even for a
                 // self-transition (UML "external transition" semantics).
                 if !source.exit_actions.is_empty() {
@@ -417,8 +427,7 @@ impl<'a> Emitter<'a> {
                 let _ = writeln!(
                     out,
                     "{indent}safeguard_unhandled_event(\"{mname}\", \"{}\", \"{}\");",
-                    source.name.value,
-                    t.event.value,
+                    source.name.value, t.event.value,
                 );
             }
         }
@@ -444,7 +453,11 @@ impl<'a> Emitter<'a> {
     /// expression references an event parameter that we cannot encode
     /// in v1 — the caller substitutes a `true` placeholder with a note.
     fn render_guard(&self, e: &Expr, t: &Transition) -> Option<String> {
-        let param_names: Vec<&str> = t.event_params.iter().map(|p| p.name.value.as_str()).collect();
+        let param_names: Vec<&str> = t
+            .event_params
+            .iter()
+            .map(|p| p.name.value.as_str())
+            .collect();
         self.render_expr_with_params(e, &param_names)
     }
 
@@ -459,10 +472,10 @@ impl<'a> Emitter<'a> {
     fn render_expr_with_params(&self, e: &Expr, params: &[&str]) -> Option<String> {
         match e {
             Expr::Lit(lit) => Some(match &lit.value {
-                Lit::Bool(b)  => b.to_string(),
-                Lit::Int(i)   => i.to_string(),
+                Lit::Bool(b) => b.to_string(),
+                Lit::Int(i) => i.to_string(),
                 Lit::Float(f) => format!("{f:?}"),
-                Lit::Str(s)   => format!("\"{}\"", c_string_escape(s)),
+                Lit::Str(s) => format!("\"{}\"", c_string_escape(s)),
             }),
             Expr::Ident(name) => {
                 let n = name.value.as_str();
@@ -481,17 +494,17 @@ impl<'a> Emitter<'a> {
                 })
             }
             Expr::Binary { op, lhs, rhs, .. } => {
-                let l   = self.render_expr_with_params(lhs, params)?;
-                let r   = self.render_expr_with_params(rhs, params)?;
+                let l = self.render_expr_with_params(lhs, params)?;
+                let r = self.render_expr_with_params(rhs, params)?;
                 let sym = match op {
                     BinaryOp::And => "&&",
-                    BinaryOp::Or  => "||",
-                    BinaryOp::Eq  => "==",
+                    BinaryOp::Or => "||",
+                    BinaryOp::Eq => "==",
                     BinaryOp::Neq => "!=",
-                    BinaryOp::Lt  => "<",
-                    BinaryOp::Le  => "<=",
-                    BinaryOp::Gt  => ">",
-                    BinaryOp::Ge  => ">=",
+                    BinaryOp::Lt => "<",
+                    BinaryOp::Le => "<=",
+                    BinaryOp::Gt => ">",
+                    BinaryOp::Ge => ">=",
                 };
                 Some(format!("({l} {sym} {r})"))
             }
@@ -503,15 +516,24 @@ impl<'a> Emitter<'a> {
 
 fn emit_file_banner(out: &mut String) {
     let _ = writeln!(out, "/* SAFEGUARD-GENERATED — DO NOT EDIT.");
-    let _ = writeln!(out, " * Hand-edit at the .sg source, then re-run `safeguard build`.");
+    let _ = writeln!(
+        out,
+        " * Hand-edit at the .sg source, then re-run `safeguard build`."
+    );
     let _ = writeln!(out, " */");
     let _ = writeln!(out);
 }
 
 fn emit_typedef_contract(out: &mut String) {
     let _ = writeln!(out, "/* Built-in type mappings: `bool` → C99 `bool`,");
-    let _ = writeln!(out, " * `string` → `const char *`. Anything else passes through");
-    let _ = writeln!(out, " * verbatim and must be declared in safeguard_user_types.h. */");
+    let _ = writeln!(
+        out,
+        " * `string` → `const char *`. Anything else passes through"
+    );
+    let _ = writeln!(
+        out,
+        " * verbatim and must be declared in safeguard_user_types.h. */"
+    );
     let _ = writeln!(out);
 }
 
@@ -519,9 +541,12 @@ fn emit_sensor_externs(out: &mut String, sensors: &[SensorDecl]) {
     if sensors.is_empty() {
         return;
     }
-    let _ = writeln!(out, "/* ─── Sensor getters (firmware-provided) ───────────────── */");
+    let _ = writeln!(
+        out,
+        "/* ─── Sensor getters (firmware-provided) ───────────────── */"
+    );
     for s in sensors {
-        let ty   = c_type(&s.ty.value);
+        let ty = c_type(&s.ty.value);
         let name = &s.name.value;
         let _ = writeln!(out, "extern {ty} sg_sensor_{name}(void);");
     }
@@ -532,7 +557,10 @@ fn emit_actuator_externs(out: &mut String, actuators: &[ActuatorDecl]) {
     if actuators.is_empty() {
         return;
     }
-    let _ = writeln!(out, "/* ─── Actuators (firmware-provided) ────────────────────── */");
+    let _ = writeln!(
+        out,
+        "/* ─── Actuators (firmware-provided) ────────────────────── */"
+    );
     for a in actuators {
         let mut line = format!("extern void {}(", a.name.value);
         if a.params.is_empty() {
@@ -552,10 +580,22 @@ fn emit_actuator_externs(out: &mut String, actuators: &[ActuatorDecl]) {
 }
 
 fn emit_fault_hook(out: &mut String) {
-    let _ = writeln!(out, "/* ─── Fault hook (firmware-provided) ───────────────────── */");
-    let _ = writeln!(out, "/* Called when an event arrives in a state that does not");
-    let _ = writeln!(out, " * handle it. Strings are static literals owned by the");
-    let _ = writeln!(out, " * generated source; the firmware may log, latch, reset, or");
+    let _ = writeln!(
+        out,
+        "/* ─── Fault hook (firmware-provided) ───────────────────── */"
+    );
+    let _ = writeln!(
+        out,
+        "/* Called when an event arrives in a state that does not"
+    );
+    let _ = writeln!(
+        out,
+        " * handle it. Strings are static literals owned by the"
+    );
+    let _ = writeln!(
+        out,
+        " * generated source; the firmware may log, latch, reset, or"
+    );
     let _ = writeln!(out, " * route to a safe mode as appropriate.");
     let _ = writeln!(out, " */");
     let _ = writeln!(out, "extern void safeguard_unhandled_event(");
@@ -567,14 +607,17 @@ fn emit_fault_hook(out: &mut String) {
 
 fn emit_machine_header(out: &mut String, m: &Machine) {
     let mname = &m.name.value;
-    let m_lc  = pascal_to_snake(mname);
-    let m_uc  = m_lc.to_ascii_uppercase();
-    let _ = writeln!(out, "/* ─── Machine: {mname} ─────────────────────────────────── */");
+    let m_lc = pascal_to_snake(mname);
+    let m_uc = m_lc.to_ascii_uppercase();
+    let _ = writeln!(
+        out,
+        "/* ─── Machine: {mname} ─────────────────────────────────── */"
+    );
     let _ = writeln!(out);
 
     let _ = writeln!(out, "typedef enum {{");
     for nx in m.graph.node_indices() {
-        let s        = &m.graph[nx];
+        let s = &m.graph[nx];
         let state_uc = pascal_to_screaming_snake(&s.name.value);
         let comment = if s.is_initial { "  /* initial */" } else { "" };
         let _ = writeln!(out, "    SG_{m_uc}_STATE_{state_uc},{comment}");
@@ -589,7 +632,10 @@ fn emit_machine_header(out: &mut String, m: &Machine) {
     }
     if m.events.is_empty() {
         // C forbids empty enums. Synthesise a sentinel.
-        let _ = writeln!(out, "    SG_{m_uc}_EVENT__NONE  /* machine declares no events */");
+        let _ = writeln!(
+            out,
+            "    SG_{m_uc}_EVENT__NONE  /* machine declares no events */"
+        );
     }
     let _ = writeln!(out, "}} sg_{m_lc}_event_t;");
     let _ = writeln!(out);
@@ -600,7 +646,10 @@ fn emit_machine_header(out: &mut String, m: &Machine) {
     let _ = writeln!(out);
 
     let _ = writeln!(out, "void sg_{m_lc}_init(sg_{m_lc}_context_t *ctx);");
-    let _ = writeln!(out, "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event);");
+    let _ = writeln!(
+        out,
+        "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event);"
+    );
     let _ = writeln!(out);
 }
 
@@ -611,9 +660,9 @@ fn emit_machine_header(out: &mut String, m: &Machine) {
 /// typedefs it.
 fn c_type(ty: &str) -> String {
     match ty {
-        "bool"   => "bool".to_string(),
+        "bool" => "bool".to_string(),
         "string" => "const char *".to_string(),
-        other    => other.to_string(),
+        other => other.to_string(),
     }
 }
 
@@ -647,7 +696,7 @@ fn c_string_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     for c in s.chars() {
         match c {
-            '"'  => out.push_str("\\\""),
+            '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
@@ -671,7 +720,7 @@ mod tests {
 
     fn gen(src: &str) -> CFiles {
         let program = parse(src).expect("test source must parse");
-        let ir      = Ir::from_program(&program);
+        let ir = Ir::from_program(&program);
         render(&ir)
     }
 
@@ -711,7 +760,9 @@ mod tests {
             }
         "#);
         assert!(f.header.contains("typedef enum {"));
-        assert!(f.header.contains("SG_TRAFFIC_LIGHT_STATE_RED,  /* initial */"));
+        assert!(f
+            .header
+            .contains("SG_TRAFFIC_LIGHT_STATE_RED,  /* initial */"));
         assert!(f.header.contains("SG_TRAFFIC_LIGHT_STATE_GREEN,"));
         assert!(f.header.contains("SG_TRAFFIC_LIGHT_STATE_YELLOW,"));
         assert!(f.header.contains("} sg_traffic_light_state_t;"));
@@ -737,7 +788,9 @@ mod tests {
                 state         B { on E -> A }
             }
         "#);
-        assert!(f.source.contains("void sg_m_dispatch(sg_m_context_t *ctx, sg_m_event_t event)"));
+        assert!(f
+            .source
+            .contains("void sg_m_dispatch(sg_m_context_t *ctx, sg_m_event_t event)"));
         assert!(f.source.contains("switch (ctx->state)"));
         assert!(f.source.contains("case SG_M_STATE_A:"));
         assert!(f.source.contains("case SG_M_STATE_B:"));
@@ -777,7 +830,8 @@ mod tests {
         "#);
         assert!(f.source.contains("/* explicitly unhandled */"));
         // The case for E should not assign state.
-        let case_a = f.source
+        let case_a = f
+            .source
             .split("case SG_M_STATE_A:")
             .nth(1)
             .expect("must contain state A case");
@@ -806,7 +860,8 @@ mod tests {
                 state         B { }
             }
         "#);
-        let case_b = f.source
+        let case_b = f
+            .source
             .split("case SG_M_STATE_B:")
             .nth(1)
             .expect("must contain state B case");
@@ -861,11 +916,14 @@ mod tests {
             }
         "#);
         // Init must call engage() after setting state.
-        let init_body = f.source
+        let init_body = f
+            .source
             .split("void sg_m_init(sg_m_context_t *ctx) {")
             .nth(1)
             .expect("must contain init")
-            .split("}\n").next().unwrap();
+            .split("}\n")
+            .next()
+            .unwrap();
         assert!(init_body.contains("engage();"));
     }
 
@@ -888,16 +946,26 @@ mod tests {
         "#);
         // The transition body in case A → E must call exit then action
         // then set state then entry. Search for the order.
-        let case_a = f.source
+        let case_a = f
+            .source
             .split("case SG_M_STATE_A:")
             .nth(1)
             .expect("state A case must exist")
             .split("case SG_M_STATE_B:")
-            .next().unwrap();
-        let exit_pos  = case_a.find("on_exit_a();").expect("exit action must appear");
-        let act_pos   = case_a.find("on_action();").expect("transition action must appear");
-        let set_pos   = case_a.find("ctx->state = SG_M_STATE_B;").expect("state assignment must appear");
-        let entry_pos = case_a.find("on_entry_b();").expect("entry action must appear");
+            .next()
+            .unwrap();
+        let exit_pos = case_a
+            .find("on_exit_a();")
+            .expect("exit action must appear");
+        let act_pos = case_a
+            .find("on_action();")
+            .expect("transition action must appear");
+        let set_pos = case_a
+            .find("ctx->state = SG_M_STATE_B;")
+            .expect("state assignment must appear");
+        let entry_pos = case_a
+            .find("on_entry_b();")
+            .expect("entry action must appear");
         assert!(exit_pos < act_pos);
         assert!(act_pos < set_pos);
         assert!(set_pos < entry_pos);
@@ -932,7 +1000,8 @@ mod tests {
         "#);
         // The dispatch for state A must handle PowerLoss with a comment
         // marking it as inherited.
-        let case_a = f.source
+        let case_a = f
+            .source
             .split("case SG_M_STATE_A:")
             .nth(1)
             .expect("state A case must exist");
@@ -952,15 +1021,15 @@ mod tests {
     #[test]
     fn pascal_to_snake_is_idempotent_on_snake_case() {
         assert_eq!(pascal_to_snake("fire_escape_motor"), "fire_escape_motor");
-        assert_eq!(pascal_to_snake("LaneChange"),        "lane_change");
-        assert_eq!(pascal_to_snake("RocketAbort"),       "rocket_abort");
-        assert_eq!(pascal_to_snake("M"),                 "m");
+        assert_eq!(pascal_to_snake("LaneChange"), "lane_change");
+        assert_eq!(pascal_to_snake("RocketAbort"), "rocket_abort");
+        assert_eq!(pascal_to_snake("M"), "m");
     }
 
     #[test]
     fn c_string_escape_handles_quotes_backslashes_newlines() {
         assert_eq!(c_string_escape(r#"hi"there"#), r#"hi\"there"#);
-        assert_eq!(c_string_escape("a\\b"),        "a\\\\b");
+        assert_eq!(c_string_escape("a\\b"), "a\\\\b");
         assert_eq!(c_string_escape("line\nbreak"), "line\\nbreak");
     }
 

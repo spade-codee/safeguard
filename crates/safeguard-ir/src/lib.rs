@@ -58,8 +58,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use petgraph::graph::{DiGraph, NodeIndex};
 use safeguard_parser::{
     ast::{
-        ActionStmt, ActuatorDecl, EventHandler, EventParam, Expr, Program,
-        RequiresClause, SensorDecl, Spanned, State, StateMachine, TransitionTarget,
+        ActionStmt, ActuatorDecl, EventHandler, EventParam, Expr, Program, RequiresClause,
+        SensorDecl, Spanned, State, StateMachine, TransitionTarget,
     },
     Span,
 };
@@ -74,11 +74,11 @@ use safeguard_parser::{
 #[derive(Debug, Clone)]
 pub struct Ir {
     /// All sensor declarations, unchanged from the AST.
-    pub sensors:   Vec<SensorDecl>,
+    pub sensors: Vec<SensorDecl>,
     /// All actuator declarations, unchanged from the AST.
     pub actuators: Vec<ActuatorDecl>,
     /// One [`Machine`] per `state_machine` in source order.
-    pub machines:  Vec<Machine>,
+    pub machines: Vec<Machine>,
 }
 
 /// IR for a single state machine.
@@ -191,11 +191,11 @@ pub enum HandlerOrigin {
 #[derive(Debug, Clone)]
 pub struct EdgeInfo {
     /// Event that triggers this transition.
-    pub event:  Spanned<String>,
+    pub event: Spanned<String>,
     /// Local or inherited-from-global.
     pub origin: HandlerOrigin,
     /// Span of the handler that created this edge.
-    pub span:   Span,
+    pub span: Span,
 }
 
 // ─── Construction ────────────────────────────────────────────────────
@@ -210,7 +210,7 @@ impl Ir {
     pub fn from_program(program: &Program) -> Self {
         let machines = program.machines.iter().map(Machine::from_ast).collect();
         Self {
-            sensors:   program.sensors.clone(),
+            sensors: program.sensors.clone(),
             actuators: program.actuators.clone(),
             machines,
         }
@@ -247,23 +247,23 @@ impl Machine {
     ///    borrow alongside `add_edge`, so edges are accumulated in a
     ///    side `Vec` and added in a final pass.
     fn from_ast(sm: &StateMachine) -> Self {
-        let mut graph:       DiGraph<StateNode, EdgeInfo>     = DiGraph::new();
-        let mut state_index: BTreeMap<String, NodeIndex>      = BTreeMap::new();
-        let mut initial:     Option<NodeIndex>                = None;
-        let mut events:      BTreeSet<String>                 = BTreeSet::new();
-        let mut nodes:       Vec<(NodeIndex, &State)>         = Vec::with_capacity(sm.states.len());
+        let mut graph: DiGraph<StateNode, EdgeInfo> = DiGraph::new();
+        let mut state_index: BTreeMap<String, NodeIndex> = BTreeMap::new();
+        let mut initial: Option<NodeIndex> = None;
+        let mut events: BTreeSet<String> = BTreeSet::new();
+        let mut nodes: Vec<(NodeIndex, &State)> = Vec::with_capacity(sm.states.len());
 
         // Phase 1: allocate nodes.
         for state in &sm.states {
             let node = StateNode {
-                name:            state.name.clone(),
-                is_initial:      state.is_initial,
+                name: state.name.clone(),
+                is_initial: state.is_initial,
                 initial_kw_span: state.initial_kw_span.clone(),
-                requires:        state.requires.clone(),
-                entry_actions:   state.entry_actions.clone(),
-                exit_actions:    state.exit_actions.clone(),
-                transitions:     Vec::new(),
-                span:            state.span.clone(),
+                requires: state.requires.clone(),
+                entry_actions: state.entry_actions.clone(),
+                exit_actions: state.exit_actions.clone(),
+                transitions: Vec::new(),
+                span: state.span.clone(),
             };
             let ix = graph.add_node(node);
             state_index.entry(state.name.value.clone()).or_insert(ix);
@@ -309,9 +309,9 @@ impl Machine {
                         source_ix,
                         target_ix,
                         EdgeInfo {
-                            event:  t.event.clone(),
+                            event: t.event.clone(),
                             origin: t.origin,
-                            span:   t.span.clone(),
+                            span: t.span.clone(),
                         },
                     ));
                 }
@@ -347,18 +347,18 @@ fn transition_from_handler(
     let target = match &h.target {
         TransitionTarget::State(name) => match state_index.get(&name.value) {
             Some(ix) => TransitionTargetRef::State(*ix),
-            None     => TransitionTargetRef::Undefined(name.clone()),
+            None => TransitionTargetRef::Undefined(name.clone()),
         },
         TransitionTarget::Unhandled(span) => TransitionTargetRef::Unhandled(span.clone()),
     };
     Transition {
-        event:        h.event.clone(),
+        event: h.event.clone(),
         event_params: h.event_params.clone(),
-        guard:        h.guard.clone(),
+        guard: h.guard.clone(),
         target,
-        actions:      h.actions.clone(),
+        actions: h.actions.clone(),
         origin,
-        span:         h.span.clone(),
+        span: h.span.clone(),
     }
 }
 
@@ -412,7 +412,10 @@ mod tests {
         let a = m.state_by_name("A").unwrap();
         let transitions = &m.state(a).transitions;
         assert_eq!(transitions.len(), 1);
-        assert!(matches!(transitions[0].target, TransitionTargetRef::Unhandled(_)));
+        assert!(matches!(
+            transitions[0].target,
+            TransitionTargetRef::Unhandled(_)
+        ));
     }
 
     #[test]
@@ -536,9 +539,9 @@ mod tests {
             actuator a(x: bool)
             state_machine T { initial state X { on E -> X } }
         "#);
-        assert_eq!(ir.sensors.len(),   1);
+        assert_eq!(ir.sensors.len(), 1);
         assert_eq!(ir.actuators.len(), 1);
-        assert_eq!(ir.sensors[0].name.value,   "s");
+        assert_eq!(ir.sensors[0].name.value, "s");
         assert_eq!(ir.actuators[0].name.value, "a");
     }
 }

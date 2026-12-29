@@ -55,8 +55,8 @@ use safeguard_codegen_tlaplus::render as render_tla;
 use safeguard_ir::Ir;
 use safeguard_parser::{parse, ParseError};
 use safeguard_types::{
-    has_errors, render as render_diags_plain, render_ansi as render_diags_ansi, verify,
-    Diagnostic, Severity,
+    has_errors, render as render_diags_plain, render_ansi as render_diags_ansi, verify, Diagnostic,
+    Severity,
 };
 
 /// Top-level CLI shape. `clap` derives the argument parser from this.
@@ -97,7 +97,7 @@ enum Commands {
         file: PathBuf,
         /// Output directory. Created if it does not exist.
         #[arg(short, long, default_value = "out")]
-        out:  PathBuf,
+        out: PathBuf,
     },
 
     /// Render the program's state diagram as Graphviz DOT.
@@ -110,7 +110,7 @@ enum Commands {
         file: PathBuf,
         /// Output path. Writes to stdout when omitted.
         #[arg(short, long)]
-        out:  Option<PathBuf>,
+        out: Option<PathBuf>,
     },
 
     /// Render the program as a TLA+ module.
@@ -123,7 +123,7 @@ enum Commands {
         file: PathBuf,
         /// Output path. Writes to stdout when omitted.
         #[arg(short, long)]
-        out:  Option<PathBuf>,
+        out: Option<PathBuf>,
     },
 }
 
@@ -150,33 +150,40 @@ fn main() -> ExitCode {
 fn run(cli: &Cli) -> Result<ExitCode> {
     let color = !cli.no_color;
     match &cli.command {
-        Commands::Check   { file }       => cmd_check(file, color),
-        Commands::Compile { file, out }  => cmd_compile(file, out, color),
-        Commands::Dot     { file, out }  => cmd_dot(file, out.as_deref(), color),
-        Commands::Tla     { file, out }  => cmd_tla(file, out.as_deref(), color),
+        Commands::Check { file } => cmd_check(file, color),
+        Commands::Compile { file, out } => cmd_compile(file, out, color),
+        Commands::Dot { file, out } => cmd_dot(file, out.as_deref(), color),
+        Commands::Tla { file, out } => cmd_tla(file, out.as_deref(), color),
     }
 }
 
 // ─── Subcommand implementations ──────────────────────────────────────
 
 fn cmd_check(file: &Path, color: bool) -> Result<ExitCode> {
-    let source       = read_source(file)?;
+    let source = read_source(file)?;
     let display_name = file.display().to_string();
 
     let program = match parse(&source) {
-        Ok(p)    => p,
+        Ok(p) => p,
         Err(errs) => {
             emit_parse_errors(&errs, &display_name, &source, color);
-            eprintln!("{} parse failed ({})", "error:".red().bold(), error_count(errs.len()));
+            eprintln!(
+                "{} parse failed ({})",
+                "error:".red().bold(),
+                error_count(errs.len())
+            );
             return Ok(ExitCode::from(1));
         }
     };
-    let ir    = Ir::from_program(&program);
+    let ir = Ir::from_program(&program);
     let diags = verify(&ir);
     print_diagnostics(&diags, &display_name, &source, color);
 
     if has_errors(&diags) {
-        let n = diags.iter().filter(|d| matches!(d.severity, Severity::Error)).count();
+        let n = diags
+            .iter()
+            .filter(|d| matches!(d.severity, Severity::Error))
+            .count();
         eprintln!(
             "{} verification failed ({})",
             "error:".red().bold(),
@@ -190,23 +197,30 @@ fn cmd_check(file: &Path, color: bool) -> Result<ExitCode> {
 }
 
 fn cmd_compile(file: &Path, out_dir: &Path, color: bool) -> Result<ExitCode> {
-    let source       = read_source(file)?;
+    let source = read_source(file)?;
     let display_name = file.display().to_string();
 
     let program = match parse(&source) {
-        Ok(p)    => p,
+        Ok(p) => p,
         Err(errs) => {
             emit_parse_errors(&errs, &display_name, &source, color);
-            eprintln!("{} parse failed ({})", "error:".red().bold(), error_count(errs.len()));
+            eprintln!(
+                "{} parse failed ({})",
+                "error:".red().bold(),
+                error_count(errs.len())
+            );
             return Ok(ExitCode::from(1));
         }
     };
-    let ir    = Ir::from_program(&program);
+    let ir = Ir::from_program(&program);
     let diags = verify(&ir);
     print_diagnostics(&diags, &display_name, &source, color);
 
     if has_errors(&diags) {
-        let n = diags.iter().filter(|d| matches!(d.severity, Severity::Error)).count();
+        let n = diags
+            .iter()
+            .filter(|d| matches!(d.severity, Severity::Error))
+            .count();
         eprintln!(
             "{} aborting: {} (no artefacts written)",
             "error:".red().bold(),
@@ -215,7 +229,10 @@ fn cmd_compile(file: &Path, out_dir: &Path, color: bool) -> Result<ExitCode> {
         return Ok(ExitCode::from(1));
     }
 
-    let CFiles { header, source: c_src } = render_c(&ir);
+    let CFiles {
+        header,
+        source: c_src,
+    } = render_c(&ir);
     let tla = render_tla(&ir);
     let dot = render_dot(&ir);
 
@@ -225,8 +242,8 @@ fn cmd_compile(file: &Path, out_dir: &Path, color: bool) -> Result<ExitCode> {
     let outputs: [(&str, &str); 4] = [
         ("safeguard_fsm.h", &header),
         ("safeguard_fsm.c", &c_src),
-        ("Safeguard.tla",   &tla),
-        ("Safeguard.dot",   &dot),
+        ("Safeguard.tla", &tla),
+        ("Safeguard.dot", &dot),
     ];
 
     eprintln!(
@@ -236,19 +253,18 @@ fn cmd_compile(file: &Path, out_dir: &Path, color: bool) -> Result<ExitCode> {
     );
     for (name, content) in &outputs {
         let path = out_dir.join(name);
-        fs::write(&path, content)
-            .with_context(|| format!("writing `{}`", path.display()))?;
+        fs::write(&path, content).with_context(|| format!("writing `{}`", path.display()))?;
         eprintln!("  {name:<20} {}", format_size(content.len()));
     }
     Ok(ExitCode::from(0))
 }
 
 fn cmd_dot(file: &Path, out: Option<&Path>, color: bool) -> Result<ExitCode> {
-    let source       = read_source(file)?;
+    let source = read_source(file)?;
     let display_name = file.display().to_string();
 
     let program = match parse(&source) {
-        Ok(p)    => p,
+        Ok(p) => p,
         Err(errs) => {
             emit_parse_errors(&errs, &display_name, &source, color);
             return Ok(ExitCode::from(1));
@@ -260,11 +276,11 @@ fn cmd_dot(file: &Path, out: Option<&Path>, color: bool) -> Result<ExitCode> {
 }
 
 fn cmd_tla(file: &Path, out: Option<&Path>, color: bool) -> Result<ExitCode> {
-    let source       = read_source(file)?;
+    let source = read_source(file)?;
     let display_name = file.display().to_string();
 
     let program = match parse(&source) {
-        Ok(p)    => p,
+        Ok(p) => p,
         Err(errs) => {
             emit_parse_errors(&errs, &display_name, &source, color);
             return Ok(ExitCode::from(1));
@@ -278,8 +294,7 @@ fn cmd_tla(file: &Path, out: Option<&Path>, color: bool) -> Result<ExitCode> {
 // ─── I/O helpers ─────────────────────────────────────────────────────
 
 fn read_source(path: &Path) -> Result<String> {
-    fs::read_to_string(path)
-        .with_context(|| format!("reading `{}`", path.display()))
+    fs::read_to_string(path).with_context(|| format!("reading `{}`", path.display()))
 }
 
 fn write_or_stdout(out: Option<&Path>, content: &str) -> Result<()> {
@@ -291,8 +306,7 @@ fn write_or_stdout(out: Option<&Path>, content: &str) -> Result<()> {
                         .with_context(|| format!("creating `{}`", parent.display()))?;
                 }
             }
-            fs::write(path, content)
-                .with_context(|| format!("writing `{}`", path.display()))
+            fs::write(path, content).with_context(|| format!("writing `{}`", path.display()))
         }
         None => {
             print!("{content}");
@@ -321,8 +335,8 @@ fn print_diagnostics(diags: &[Diagnostic], source_name: &str, source: &str, colo
 /// inline rather than threading them through the verifier renderer.
 fn emit_parse_errors(errs: &[ParseError], source_name: &str, source: &str, color: bool) {
     let mut files = SimpleFiles::new();
-    let file_id   = files.add(source_name.to_string(), source.to_string());
-    let config    = Config::default();
+    let file_id = files.add(source_name.to_string(), source.to_string());
+    let config = Config::default();
 
     let cdiags: Vec<CDiag<usize>> = errs
         .iter()
@@ -352,7 +366,11 @@ fn emit_parse_errors(errs: &[ParseError], source_name: &str, source: &str, color
 
 /// `"3 errors"` or `"1 error"`.
 fn error_count(n: usize) -> String {
-    if n == 1 { "1 error".to_string() } else { format!("{n} errors") }
+    if n == 1 {
+        "1 error".to_string()
+    } else {
+        format!("{n} errors")
+    }
 }
 
 /// Compact byte-size string for the build summary line.

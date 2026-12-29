@@ -27,9 +27,9 @@ use safeguard_web::app;
 /// running multiple instances side by side.
 #[derive(Parser, Debug)]
 #[command(
-    name    = "safeguard-web",
+    name = "safeguard-web",
     version,
-    about   = "Web dashboard for the Safeguard compiler",
+    about = "Web dashboard for the Safeguard compiler"
 )]
 struct Cli {
     /// Bind address. Defaults to loopback only — change to `0.0.0.0`
@@ -99,8 +99,10 @@ async fn shutdown_signal() {
     let terminate = async {
         let stream = signal::unix::signal(signal::unix::SignalKind::terminate());
         match stream {
-            Ok(mut s) => { s.recv().await; }
-            Err(e)    => eprintln!("warning: failed to install SIGTERM handler: {e}"),
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(e) => eprintln!("warning: failed to install SIGTERM handler: {e}"),
         }
     };
 

@@ -86,9 +86,9 @@ pub enum LabelStyle {
 #[derive(Debug, Clone)]
 pub struct Label {
     /// Whether this label is primary or secondary.
-    pub style:   LabelStyle,
+    pub style: LabelStyle,
     /// Byte range in the source file.
-    pub span:    Span,
+    pub span: Span,
     /// Caption displayed beneath the carets.
     pub message: String,
 }
@@ -105,10 +105,10 @@ pub struct Suggestion {
     /// uses this to anchor the suggestion in the right source
     /// neighborhood, even though the printed `+ ...` line itself is
     /// just appended after the diagnostic.
-    pub span:        Span,
+    pub span: Span,
     /// Short prose describing what the fix accomplishes ("add an
     /// explicit handler to acknowledge…").
-    pub message:     String,
+    pub message: String,
     /// The literal source line to insert (without the leading `+`).
     pub replacement: String,
 }
@@ -118,15 +118,15 @@ pub struct Suggestion {
 #[derive(Debug, Clone)]
 pub struct Diagnostic {
     /// Stable code from [`ErrorCode`].
-    pub code:       ErrorCode,
+    pub code: ErrorCode,
     /// Severity (currently always [`Severity::Error`]).
-    pub severity:   Severity,
+    pub severity: Severity,
     /// One-line headline message.
-    pub message:    String,
+    pub message: String,
     /// Source labels, primary and secondary.
-    pub labels:     Vec<Label>,
+    pub labels: Vec<Label>,
     /// Optional explanatory notes printed below the labels.
-    pub notes:      Vec<String>,
+    pub notes: Vec<String>,
     /// Optional diff-style fix suggestion.
     pub suggestion: Option<Suggestion>,
 }

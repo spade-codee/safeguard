@@ -63,19 +63,31 @@ use safeguard_types::{
 /// file with no `static/` directory to ship alongside.
 const INDEX_HTML: &str = include_str!("static/index.html");
 /// Dashboard CSS. Hand-written, no framework — readable in one screen.
-const STYLE_CSS:  &str = include_str!("static/style.css");
+const STYLE_CSS: &str = include_str!("static/style.css");
 /// Dashboard JavaScript. Vanilla ES2020, no build step.
-const APP_JS:     &str = include_str!("static/app.js");
+const APP_JS: &str = include_str!("static/app.js");
 
 /// The four `.sg` examples the CLI ships with, exposed verbatim through
 /// `GET /api/examples`. `include_str!` resolves at compile time, so the
 /// binary genuinely contains the source — no filesystem dependency at
 /// run time.
 pub const BUNDLED_EXAMPLES: &[(&str, &str)] = &[
-    ("traffic_light",         include_str!("../../../examples/traffic_light.sg")),
-    ("autopilot_lane_change", include_str!("../../../examples/autopilot_lane_change.sg")),
-    ("rocket_abort_system",   include_str!("../../../examples/rocket_abort_system.sg")),
-    ("elevator_controller",   include_str!("../../../examples/elevator_controller.sg")),
+    (
+        "traffic_light",
+        include_str!("../../../examples/traffic_light.sg"),
+    ),
+    (
+        "autopilot_lane_change",
+        include_str!("../../../examples/autopilot_lane_change.sg"),
+    ),
+    (
+        "rocket_abort_system",
+        include_str!("../../../examples/rocket_abort_system.sg"),
+    ),
+    (
+        "elevator_controller",
+        include_str!("../../../examples/elevator_controller.sg"),
+    ),
 ];
 
 // ─── JSON request / response types ───────────────────────────────────
@@ -127,7 +139,7 @@ pub struct JsonDiagnostic {
     /// Inclusive byte offset of the primary label's start.
     pub span_start: usize,
     /// Exclusive byte offset of the primary label's end.
-    pub span_end:   usize,
+    pub span_end: usize,
 }
 
 /// The four generated artefacts. Always emitted as a group: a partial
@@ -182,12 +194,12 @@ pub fn app() -> Router {
         .allow_headers(Any);
 
     Router::new()
-        .route("/",              get(serve_index))
-        .route("/style.css",     get(serve_css))
-        .route("/app.js",        get(serve_js))
-        .route("/api/health",    get(health))
-        .route("/api/examples",  get(examples))
-        .route("/api/compile",   post(compile_handler))
+        .route("/", get(serve_index))
+        .route("/style.css", get(serve_css))
+        .route("/app.js", get(serve_js))
+        .route("/api/health", get(health))
+        .route("/api/examples", get(examples))
+        .route("/api/compile", post(compile_handler))
         .with_state(shared)
         .layer(cors)
 }
@@ -218,10 +230,8 @@ async fn serve_js() -> Response {
 /// header (since the assets change only when the binary is rebuilt).
 fn static_response(body: &'static str, content_type: &'static str) -> Response {
     let mut resp = (StatusCode::OK, body).into_response();
-    resp.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static(content_type),
-    );
+    resp.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     resp.headers_mut().insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("public, max-age=3600"),
@@ -270,14 +280,17 @@ pub fn compile(source: &str) -> CompileResponse {
         Err(errs) => return parse_failed(source, &errs),
     };
 
-    let ir    = Ir::from_program(&program);
+    let ir = Ir::from_program(&program);
     let diags = verify(&ir);
 
     if has_errors(&diags) {
         return verify_failed(source, &diags);
     }
 
-    let CFiles { header, source: c_src } = render_c(&ir);
+    let CFiles {
+        header,
+        source: c_src,
+    } = render_c(&ir);
     let tla = render_tla(&ir);
     let dot = render_dot(&ir);
 
@@ -332,14 +345,14 @@ fn verifier_to_json(d: &Diagnostic) -> JsonDiagnostic {
         .or_else(|| d.labels.first());
     let (start, end) = match primary {
         Some(l) => (l.span.start, l.span.end),
-        None    => (0, 0),
+        None => (0, 0),
     };
     JsonDiagnostic {
         severity: severity_str(d.severity),
-        code:     error_code_str(d.code).to_string(),
-        message:  d.message.clone(),
+        code: error_code_str(d.code).to_string(),
+        message: d.message.clone(),
         span_start: start,
-        span_end:   end,
+        span_end: end,
     }
 }
 
@@ -347,16 +360,16 @@ fn parse_to_json(e: &ParseError) -> JsonDiagnostic {
     let span = e.span();
     JsonDiagnostic {
         severity: "error",
-        code:     "parse".to_string(),
-        message:  e.to_string(),
+        code: "parse".to_string(),
+        message: e.to_string(),
         span_start: span.start,
-        span_end:   span.end,
+        span_end: span.end,
     }
 }
 
 fn severity_str(s: Severity) -> &'static str {
     match s {
-        Severity::Error   => "error",
+        Severity::Error => "error",
         Severity::Warning => "warning",
     }
 }
@@ -374,8 +387,8 @@ fn error_code_str(c: ErrorCode) -> &'static str {
 /// depend on the CLI binary crate.
 fn render_parse_errors(source: &str, errs: &[ParseError]) -> String {
     let mut files = SimpleFiles::new();
-    let file_id   = files.add("input.sg".to_string(), source.to_string());
-    let config    = Config::default();
+    let file_id = files.add("input.sg".to_string(), source.to_string());
+    let config = Config::default();
 
     let cdiags: Vec<CDiag<usize>> = errs
         .iter()
@@ -406,11 +419,13 @@ mod tests {
     #[test]
     fn clean_traffic_light_compiles_with_all_four_artefacts() {
         let src = BUNDLED_EXAMPLES[0].1;
-        let r   = compile(src);
+        let r = compile(src);
         assert!(r.ok);
         assert_eq!(r.stage, "ok");
         assert_eq!(r.error_count, 0);
-        let a = r.artefacts.expect("artefacts must be present on clean build");
+        let a = r
+            .artefacts
+            .expect("artefacts must be present on clean build");
         assert!(a.c_header.contains("SAFEGUARD_FSM_H"));
         assert!(a.c_source.contains("sg_traffic_light_init"));
         assert!(a.tla.contains("TrafficLight_Init"));
@@ -420,11 +435,13 @@ mod tests {
     #[test]
     fn rocket_trips_sg001_and_sg009() {
         let src = BUNDLED_EXAMPLES[2].1;
-        let r   = compile(src);
+        let r = compile(src);
         assert!(!r.ok);
         assert_eq!(r.stage, "verify");
-        assert!(r.artefacts.is_none(),
-                "verify failure must not leak partial artefacts");
+        assert!(
+            r.artefacts.is_none(),
+            "verify failure must not leak partial artefacts"
+        );
         let codes: Vec<&str> = r.diagnostics.iter().map(|d| d.code.as_str()).collect();
         assert!(codes.contains(&"SG001"));
         assert!(codes.contains(&"SG009"));
@@ -445,24 +462,27 @@ mod tests {
     #[test]
     fn compile_is_deterministic() {
         let src = BUNDLED_EXAMPLES[1].1;
-        let r1  = compile(src);
-        let r2  = compile(src);
-        let a1  = r1.artefacts.expect("clean");
-        let a2  = r2.artefacts.expect("clean");
+        let r1 = compile(src);
+        let r2 = compile(src);
+        let a1 = r1.artefacts.expect("clean");
+        let a2 = r2.artefacts.expect("clean");
         assert_eq!(a1.c_header, a2.c_header);
         assert_eq!(a1.c_source, a2.c_source);
-        assert_eq!(a1.tla,      a2.tla);
-        assert_eq!(a1.dot,      a2.dot);
+        assert_eq!(a1.tla, a2.tla);
+        assert_eq!(a1.dot, a2.dot);
     }
 
     #[test]
     fn bundled_examples_cover_clean_and_broken() {
         let names: Vec<&str> = BUNDLED_EXAMPLES.iter().map(|(n, _)| *n).collect();
-        assert_eq!(names, [
-            "traffic_light",
-            "autopilot_lane_change",
-            "rocket_abort_system",
-            "elevator_controller",
-        ]);
+        assert_eq!(
+            names,
+            [
+                "traffic_light",
+                "autopilot_lane_change",
+                "rocket_abort_system",
+                "elevator_controller",
+            ]
+        );
     }
 }
