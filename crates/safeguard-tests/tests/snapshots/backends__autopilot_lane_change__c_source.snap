@@ -3,7 +3,7 @@ source: crates/safeguard-tests/tests/backends.rs
 expression: source
 ---
 /* SAFEGUARD-GENERATED — DO NOT EDIT.
- * Hand-edit at the .sg source, then re-run `safeguard build`.
+ * Edit the .sg source, then re-run `safeguard compile`.
  */
 
 #include "safeguard_fsm.h"
@@ -28,7 +28,7 @@ void sg_lane_change_init(sg_lane_change_context_t *ctx) {
     ctx->state = SG_LANE_CHANGE_STATE_IDLE;
 }
 
-void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event) {
+void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event, const sg_lane_change_event_data_t *data) {
     switch (ctx->state) {
         case SG_LANE_CHANGE_STATE_IDLE: {
             switch (event) {
@@ -58,9 +58,12 @@ void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event
         case SG_LANE_CHANGE_STATE_SIGNALLING: {
             switch (event) {
                 case SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT: {
-                    /* event parameters: not yet plumbed into dispatch (v1 limitation) */
-                    set_blinker(false);
-                    ctx->state = SG_LANE_CHANGE_STATE_CHECKING;
+                    if (data != NULL && (data->blinker_timeout.duration >= 500)) {
+                        set_blinker(false);
+                        ctx->state = SG_LANE_CHANGE_STATE_CHECKING;
+                        return;
+                    }
+                    safeguard_unhandled_event("LaneChange", "Signalling", sg_lane_change_event_name(event));
                     return;
                 }
                 case SG_LANE_CHANGE_EVENT_DRIVER_CANCEL: {

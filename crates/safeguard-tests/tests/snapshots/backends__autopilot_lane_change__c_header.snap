@@ -3,13 +3,14 @@ source: crates/safeguard-tests/tests/backends.rs
 expression: header
 ---
 /* SAFEGUARD-GENERATED — DO NOT EDIT.
- * Hand-edit at the .sg source, then re-run `safeguard build`.
+ * Edit the .sg source, then re-run `safeguard compile`.
  */
 
 #ifndef SAFEGUARD_FSM_H
 #define SAFEGUARD_FSM_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* The firmware must provide this header before compilation,
@@ -76,8 +77,15 @@ typedef struct {
     sg_lane_change_state_t state;
 } sg_lane_change_context_t;
 
+/* Event data. Fill in the member named after the event. */
+typedef union {
+    struct {
+        duration_ms duration;
+    } blinker_timeout;
+} sg_lane_change_event_data_t;
+
 void sg_lane_change_init(sg_lane_change_context_t *ctx);
-void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event);
+void sg_lane_change_dispatch(sg_lane_change_context_t *ctx, sg_lane_change_event_t event, const sg_lane_change_event_data_t *data);
 
 #ifdef __cplusplus
 }

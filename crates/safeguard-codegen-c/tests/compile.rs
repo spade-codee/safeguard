@@ -87,12 +87,14 @@ void safeguard_unhandled_event(
 
 int main(void) {
     sg_lane_change_context_t ctx;
+    sg_lane_change_event_data_t data;
+    data.blinker_timeout.duration = 600;
     sg_lane_change_init(&ctx);
-    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_DRIVER_REQUEST_LANE_CHANGE);
-    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT);
-    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_GAP_CLEAR);
-    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_LANE_CHANGE_COMPLETE);
-    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_POWER_LOSS);
+    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_DRIVER_REQUEST_LANE_CHANGE, NULL);
+    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT, &data);
+    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_GAP_CLEAR, NULL);
+    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_LANE_CHANGE_COMPLETE, NULL);
+    sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_POWER_LOSS, NULL);
     return 0;
 }
 "#;

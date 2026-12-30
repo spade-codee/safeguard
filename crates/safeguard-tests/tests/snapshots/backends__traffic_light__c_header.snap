@@ -3,13 +3,14 @@ source: crates/safeguard-tests/tests/backends.rs
 expression: header
 ---
 /* SAFEGUARD-GENERATED — DO NOT EDIT.
- * Hand-edit at the .sg source, then re-run `safeguard build`.
+ * Edit the .sg source, then re-run `safeguard compile`.
  */
 
 #ifndef SAFEGUARD_FSM_H
 #define SAFEGUARD_FSM_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* The firmware must provide this header before compilation,
