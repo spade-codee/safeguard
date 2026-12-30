@@ -1,0 +1,18 @@
+[package]
+name        = "safeguard-sim"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+authors.workspace      = true
+license.workspace      = true
+description = "Runs Safeguard state machines step by step"
+repository.workspace   = true
+
+[dependencies]
+petgraph         = { workspace = true }
+safeguard-parser = { workspace = true }
+safeguard-ir     = { workspace = true }
+thiserror        = { workspace = true }
+
+[lints]
+workspace = true

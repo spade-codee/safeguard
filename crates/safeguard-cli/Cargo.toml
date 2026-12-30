@@ -20,6 +20,7 @@ safeguard-parser          = { workspace = true }
 safeguard-ir              = { workspace = true }
 safeguard-types           = { workspace = true }
 safeguard-codegen-c       = { workspace = true }
+safeguard-sim             = { workspace = true }
 safeguard-codegen-tlaplus = { workspace = true }
 safeguard-codegen-dot     = { workspace = true }
 

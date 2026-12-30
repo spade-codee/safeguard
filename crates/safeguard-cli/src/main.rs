@@ -9,6 +9,8 @@
 //! - `compile <file> [-o]` — full pipeline; writes `safeguard_fsm.{h,c}`,
 //!   `Safeguard.tla`, and `Safeguard.dot` to the output directory
 //!   (defaults to `./out`).
+//! - `simulate <file> [--events]` — run a machine step by step, from a
+//!   scenario or interactively.
 //! - `dot <file> [-o]` — just the Graphviz DOT diagram. Stdout by default.
 //! - `tla <file> [-o]` — just the TLA+ module. Stdout by default.
 //!
@@ -35,6 +37,7 @@
 //! That follows the `rustc` convention: warnings inform, errors stop.
 
 use std::fs;
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -54,6 +57,7 @@ use safeguard_codegen_dot::render as render_dot;
 use safeguard_codegen_tlaplus::render as render_tla;
 use safeguard_ir::Ir;
 use safeguard_parser::{parse, ParseError};
+use safeguard_sim::{Command, Outcome, Simulator};
 use safeguard_types::{
     has_errors, render as render_diags_plain, render_ansi as render_diags_ansi, verify, Diagnostic,
     Severity,
@@ -100,6 +104,26 @@ enum Commands {
         out: PathBuf,
     },
 
+    /// Run a state machine step by step.
+    ///
+    /// Give a scenario with `--events`, or leave it out to type commands.
+    /// A command is `Event`, `Event(value)` or `sensor=value`. Programs
+    /// that fail verification can be run too, to see how they go wrong.
+    Simulate {
+        /// Path to a `.sg` source file.
+        file: PathBuf,
+        /// Scenario, e.g. "speed=80 Start BlinkerTimeout(600)".
+        #[arg(short, long)]
+        events: Option<String>,
+        /// Which machine to run. Defaults to the first in the file.
+        #[arg(short, long)]
+        machine: Option<String>,
+        /// Exit with an error if any event reaches the fault hook, so a
+        /// scenario can be used as a test.
+        #[arg(long)]
+        strict: bool,
+    },
+
     /// Render the program's state diagram as Graphviz DOT.
     ///
     /// This subcommand is total — even a program with verification
@@ -129,7 +153,7 @@ enum Commands {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    if cli.no_color {
+    if !use_color(&cli) {
         colored::control::set_override(false);
     }
     match run(&cli) {
@@ -148,13 +172,28 @@ fn main() -> ExitCode {
 /// I/O-style failures while every subcommand returns an `ExitCode` for
 /// the *successful-but-non-zero* cases (verify failed, parse failed).
 fn run(cli: &Cli) -> Result<ExitCode> {
-    let color = !cli.no_color;
+    let color = use_color(cli);
     match &cli.command {
         Commands::Check { file } => cmd_check(file, color),
         Commands::Compile { file, out } => cmd_compile(file, out, color),
+        Commands::Simulate {
+            file,
+            events,
+            machine,
+            strict,
+        } => cmd_simulate(file, events.as_deref(), machine.as_deref(), *strict, color),
         Commands::Dot { file, out } => cmd_dot(file, out.as_deref(), color),
         Commands::Tla { file, out } => cmd_tla(file, out.as_deref(), color),
     }
+}
+
+/// Colour is for people: on only when both outputs are terminals, and never
+/// with `--no-color` or the `NO_COLOR` convention.
+fn use_color(cli: &Cli) -> bool {
+    !cli.no_color
+        && std::env::var_os("NO_COLOR").is_none()
+        && io::stdout().is_terminal()
+        && io::stderr().is_terminal()
 }
 
 // ─── Subcommand implementations ──────────────────────────────────────
@@ -257,6 +296,114 @@ fn cmd_compile(file: &Path, out_dir: &Path, color: bool) -> Result<ExitCode> {
         eprintln!("  {name:<20} {}", format_size(content.len()));
     }
     Ok(ExitCode::from(0))
+}
+
+fn cmd_simulate(
+    file: &Path,
+    events: Option<&str>,
+    machine: Option<&str>,
+    strict: bool,
+    color: bool,
+) -> Result<ExitCode> {
+    let source = read_source(file)?;
+    let display_name = file.display().to_string();
+    let program = match parse(&source) {
+        Ok(p) => p,
+        Err(errs) => {
+            emit_parse_errors(&errs, &display_name, &source, color);
+            return Ok(ExitCode::from(1));
+        }
+    };
+    let ir = Ir::from_program(&program);
+    if has_errors(&verify(&ir)) {
+        eprintln!(
+            "{} this program fails verification; run `safeguard check` for details",
+            "warning:".yellow().bold()
+        );
+    }
+    let mut sim = Simulator::new(&ir, machine)?;
+    println!("{} starts in {}", sim.machine().bold(), sim.state().green());
+    for call in sim.initial_calls() {
+        println!("      {call}");
+    }
+
+    let mut faults = 0;
+    if let Some(script) = events {
+        for command in Command::parse_script(script)? {
+            faults += usize::from(simulate_one(&mut sim, &command)?);
+        }
+    } else {
+        let interactive = io::stdin().is_terminal();
+        if interactive {
+            let known: Vec<&str> = ir
+                .machines
+                .iter()
+                .filter(|m| m.name.value == sim.machine())
+                .flat_map(|m| m.events.iter().map(String::as_str))
+                .collect();
+            println!("Events: {}", known.join(", "));
+            println!("Set a sensor with name=value. Ctrl-D to finish.");
+        }
+        for line in io::stdin().lock().lines() {
+            let line = line.context("reading commands")?;
+            for command in Command::parse_script(&line)? {
+                match simulate_one(&mut sim, &command) {
+                    Ok(fault) => faults += usize::from(fault),
+                    // A typo should not end an interactive session.
+                    Err(e) if interactive => eprintln!("{} {e}", "error:".red().bold()),
+                    Err(e) => return Err(e),
+                }
+            }
+            io::stdout().flush().context("writing output")?;
+        }
+    }
+    println!("Finished in {}", sim.state().green());
+    if strict && faults > 0 {
+        eprintln!(
+            "{} {faults} event{} reached the fault hook",
+            "error:".red().bold(),
+            if faults == 1 { "" } else { "s" }
+        );
+        return Ok(ExitCode::from(1));
+    }
+    Ok(ExitCode::from(0))
+}
+
+/// Run and print one command. Returns whether it reached the fault hook.
+fn simulate_one(sim: &mut Simulator<'_>, command: &Command) -> Result<bool> {
+    let before = sim.broken_requirements();
+    let step = sim.run(command)?;
+    match (&step, command) {
+        (Some(step), _) => {
+            let what = match step.outcome {
+                Outcome::Moved => format!("{} -> {}", step.from, step.to.green()),
+                Outcome::Ignored => format!("ignored in {} (marked unhandled)", step.from),
+                Outcome::GuardsFailed => {
+                    format!("{} no guard passed in {}", "fault:".red().bold(), step.from)
+                }
+                Outcome::NoHandler => {
+                    format!("{} no handler in {}", "fault:".red().bold(), step.from)
+                }
+            };
+            println!("  {:<28} {what}", step.event);
+            for call in &step.calls {
+                println!("      {call}");
+            }
+        }
+        (None, Command::Set { sensor, value }) => println!("  {sensor} = {value}"),
+        (None, Command::Send { .. }) => {}
+    }
+    let moved = step.as_ref().is_some_and(|s| s.outcome == Outcome::Moved);
+    for problem in sim.broken_requirements() {
+        if moved || !before.contains(&problem) {
+            println!(
+                "      {} outside what {} requires: {problem}",
+                "note:".yellow(),
+                sim.state()
+            );
+        }
+    }
+    Ok(step.is_some_and(|s| s.outcome.is_fault()))
 }
 
 fn cmd_dot(file: &Path, out: Option<&Path>, color: bool) -> Result<ExitCode> {

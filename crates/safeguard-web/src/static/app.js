@@ -25,6 +25,7 @@ const els = {
   badgeDiag:     $("#badge-diag"),
   tabs:          document.querySelectorAll(".tab"),
   panels: {
+    simulate:    $("#panel-simulate"),
     diagnostics: $("#panel-diagnostics"),
     "c-header":  $("#panel-c-header"),
     "c-source":  $("#panel-c-source"),
@@ -86,6 +87,8 @@ async function compile() {
 }
 
 function render(data) {
+  simulator.load(els.source.value, data.machines, data.sensors);
+
   // 1) The diagnostics panel.
   if (data.ok) {
     els.panels.diagnostics.innerHTML =
@@ -118,8 +121,10 @@ function render(data) {
   }
 
   // 3) Always switch the user back to the diagnostics tab on a fresh
-  //    compile — that is where their attention should land.
-  switchTab("diagnostics");
+  //    compile — that is where their attention should land. Someone who is
+  //    already simulating a program that still compiles stays there.
+  const simulating = els.panels.simulate.classList.contains("active");
+  if (!(simulating && data.ok)) switchTab("diagnostics");
 }
 
 // ─── Tabs ────────────────────────────────────────────────────────────
