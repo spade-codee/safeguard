@@ -59,6 +59,17 @@ pub fn verify(ir: &Ir) -> Vec<Diagnostic> {
     diags.extend(checks::check_sg006_sg007(ir));
     diags.extend(checks::check_sg008(ir));
     diags.extend(checks::check_sg009(ir));
+    diags.extend(checks::check_sg010(ir));
+    diags.extend(checks::check_sg011(ir));
+    diags.extend(checks::check_sg012(ir));
+    diags.extend(checks::check_sg013(ir));
+    // Global handlers are folded into every state, so one mistake inside a
+    // `global` block would otherwise be reported once per state.
+    let mut seen = std::collections::BTreeSet::new();
+    diags.retain(|d| {
+        let at = d.primary_span().map(|s| (s.start, s.end));
+        seen.insert((d.code.as_str(), at, d.message.clone()))
+    });
     // Stable, source-order output makes diff-based regression testing
     // tractable. Diagnostics with no primary label sort to the top.
     diags.sort_by_key(|d| d.primary_span().map(|s| s.start).unwrap_or(0));

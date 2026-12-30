@@ -1,4 +1,4 @@
-//! The nine SG checks.
+//! The SG checks.
 //!
 //! Each `check_sgNNN` function takes the IR and returns a fresh
 //! `Vec<Diagnostic>`. They are deliberately decoupled: a check never
@@ -24,10 +24,11 @@ use petgraph::algo::tarjan_scc;
 use petgraph::graph::NodeIndex;
 use petgraph::visit::Dfs;
 
-use safeguard_ir::{HandlerOrigin, Ir, Machine, TransitionTargetRef};
+use safeguard_ir::{HandlerOrigin, Ir, Machine, Transition, TransitionTargetRef};
 use safeguard_parser::ast::{
     ActionStmt, ActuatorDecl, EventParam, Expr, Lit, RequiresConstraint, Spanned,
 };
+use safeguard_parser::Span;
 
 use crate::diagnostic::{Diagnostic, ErrorCode, Label, LabelStyle, Severity, Suggestion};
 
@@ -97,11 +98,15 @@ pub(crate) fn check_sg001(ir: &Ir) -> Vec<Diagnostic> {
                         span: state.name.span.clone(),
                         message: format!("missing `on {event}` handler"),
                     }],
-                    notes: vec![format!(
+                    notes: std::iter::once(format!(
                         "`{event}` is handled by other states of machine `{}`; \
                          every state must transition on it or mark it `unhandled`",
                         m.name.value
-                    )],
+                    ))
+                    .chain(scenario(m, nx).map(|path| {
+                        format!("to see it happen: {path}, then `{event}` has no handler")
+                    }))
+                    .collect(),
                     suggestion: Some(Suggestion {
                         span: state.span.clone(),
                         message: "add an explicit handler to acknowledge \
@@ -380,7 +385,7 @@ pub(crate) fn check_sg005(ir: &Ir) -> Vec<Diagnostic> {
                         continue; // event-parameter reference is fine
                     }
                     if !sensor_names.contains(id.value.as_str()) {
-                        continue; // unknown name; SG-something-else if we had one
+                        continue; // unknown name: SG010 reports it
                     }
                     if required.contains(id.value.as_str()) {
                         continue;
@@ -722,13 +727,243 @@ pub(crate) fn check_sg009(ir: &Ir) -> Vec<Diagnostic> {
                     m.state(initial).name.value
                 ),
                 labels,
-                notes: vec![format!(
+                notes: std::iter::once(format!(
                     "no transition leaves this strongly-connected component, \
                      and none of its states can reach `{}` again",
                     m.state(initial).name.value
-                )],
+                ))
+                .chain(
+                    ordered
+                        .iter()
+                        .filter_map(|n| scenario(m, *n))
+                        .min_by_key(String::len)
+                        .map(|path| format!("to see it happen: {path}")),
+                )
+                .collect(),
                 suggestion: None,
             });
+        }
+    }
+    diags
+}
+
+/// The shortest way into a state, written as `Start --Event--> Next`.
+fn scenario(m: &Machine, target: NodeIndex) -> Option<String> {
+    let start = m.state(m.initial?).name.value.clone();
+    Some(
+        m.path_from_initial(target)?
+            .into_iter()
+            .fold(start, |text, (event, state)| {
+                format!("{text} --{event}--> {}", m.state(state).name.value)
+            }),
+    )
+}
+
+/// Shorthand for the checks below, which all report one primary label.
+fn error(code: ErrorCode, message: String, at: &Span, label: String) -> Diagnostic {
+    Diagnostic {
+        code,
+        severity: Severity::Error,
+        message,
+        labels: vec![Label {
+            style: LabelStyle::Primary,
+            span: at.clone(),
+            message: label,
+        }],
+        notes: vec![],
+        suggestion: None,
+    }
+}
+
+// ─── SG010 — undeclared names ─────────────────────────────────────────
+
+/// Guards may read sensors and the event's own parameters; actions may call
+/// declared actuators. Any other name is a typo. Without this check it
+/// passes verification and only fails later, in the C compiler.
+pub(crate) fn check_sg010(ir: &Ir) -> Vec<Diagnostic> {
+    let sensors: Vec<&str> = ir.sensors.iter().map(|s| s.name.value.as_str()).collect();
+    let actuators: Vec<&str> = ir.actuators.iter().map(|a| a.name.value.as_str()).collect();
+    let mut diags = Vec::new();
+
+    let mut check_names = |exprs: Vec<&Expr>, params: &[EventParam]| {
+        let mut idents = Vec::new();
+        for e in exprs {
+            collect_idents(e, &mut idents);
+        }
+        let known: Vec<&str> = params
+            .iter()
+            .map(|p| p.name.value.as_str())
+            .chain(sensors.iter().copied())
+            .collect();
+        for id in idents {
+            if !known.contains(&id.value.as_str()) {
+                diags.push(undeclared(id, "sensor or event parameter", &known));
+            }
+        }
+    };
+    let mut calls: Vec<&ActionStmt> = Vec::new();
+    for m in &ir.machines {
+        for nx in m.graph.node_indices() {
+            let state = m.state(nx);
+            for a in state.entry_actions.iter().chain(&state.exit_actions) {
+                check_names(a.args.iter().collect(), &[]);
+                calls.push(a);
+            }
+            for t in &state.transitions {
+                let guards = t.event_params.iter().filter_map(|p| p.guard.as_ref());
+                let args = t.actions.iter().flat_map(|a| &a.args);
+                check_names(
+                    t.guard.iter().chain(guards).chain(args).collect(),
+                    &t.event_params,
+                );
+                calls.extend(&t.actions);
+            }
+        }
+    }
+    for call in calls {
+        if !actuators.contains(&call.actuator.value.as_str()) {
+            diags.push(undeclared(&call.actuator, "actuator", &actuators));
+        }
+    }
+    diags
+}
+
+fn undeclared(id: &Spanned<String>, kind: &str, known: &[&str]) -> Diagnostic {
+    let mut d = error(
+        ErrorCode::SG010,
+        format!("`{}` is not a declared {kind}", id.value),
+        &id.span,
+        "unknown name".to_string(),
+    );
+    let nearest = known
+        .iter()
+        .map(|k| (edit_distance(&id.value, k), *k))
+        .filter(|(distance, _)| *distance <= 2)
+        .min();
+    if let Some((_, name)) = nearest {
+        d.notes.push(format!("did you mean `{name}`?"));
+    }
+    d
+}
+
+// ─── SG011 — duplicate declarations ───────────────────────────────────
+
+/// Two declarations with one name leave it unclear which is meant, and
+/// produce C that does not compile.
+pub(crate) fn check_sg011(ir: &Ir) -> Vec<Diagnostic> {
+    let mut diags = duplicates("sensor", ir.sensors.iter().map(|s| &s.name));
+    diags.extend(duplicates("actuator", ir.actuators.iter().map(|a| &a.name)));
+    diags.extend(duplicates(
+        "state machine",
+        ir.machines.iter().map(|m| &m.name),
+    ));
+    for m in &ir.machines {
+        diags.extend(duplicates(
+            "state",
+            m.graph.node_indices().map(|nx| &m.state(nx).name),
+        ));
+    }
+    diags
+}
+
+fn duplicates<'a>(kind: &str, names: impl Iterator<Item = &'a Spanned<String>>) -> Vec<Diagnostic> {
+    let mut first: BTreeMap<&str, &Spanned<String>> = BTreeMap::new();
+    let mut diags = Vec::new();
+    for name in names {
+        let Some(original) = first.get(name.value.as_str()) else {
+            first.insert(&name.value, name);
+            continue;
+        };
+        let mut d = error(
+            ErrorCode::SG011,
+            format!("{kind} `{}` is declared twice", name.value),
+            &name.span,
+            "declared again here".to_string(),
+        );
+        d.labels.push(Label {
+            style: LabelStyle::Secondary,
+            span: original.span.clone(),
+            message: "first declared here".to_string(),
+        });
+        diags.push(d);
+    }
+    diags
+}
+
+// ─── SG012 — handlers that can never run ──────────────────────────────
+
+/// Handlers for one event are tried in source order. Anything after an
+/// unconditional one is dead, which usually means a guarded special case was
+/// written below the general case that hides it.
+pub(crate) fn check_sg012(ir: &Ir) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    for m in &ir.machines {
+        for nx in m.graph.node_indices() {
+            let mut always: BTreeMap<&str, &Transition> = BTreeMap::new();
+            for t in &m.state(nx).transitions {
+                let event = t.event.value.as_str();
+                if let Some(earlier) = always.get(event) {
+                    let mut d = error(
+                        ErrorCode::SG012,
+                        format!("this handler for `{event}` can never run"),
+                        &t.event.span,
+                        "never reached".to_string(),
+                    );
+                    d.labels.push(Label {
+                        style: LabelStyle::Secondary,
+                        span: earlier.event.span.clone(),
+                        message: "this handler always runs first".to_string(),
+                    });
+                    d.notes
+                        .push("move the guarded handler above the unguarded one".to_string());
+                    diags.push(d);
+                } else if t.guard.is_none() && t.event_params.iter().all(|p| p.guard.is_none()) {
+                    always.insert(event, t);
+                }
+            }
+        }
+    }
+    diags
+}
+
+// ─── SG013 — consistent event parameters ──────────────────────────────
+
+/// An event carries one payload, so its parameters must agree wherever they
+/// are named. A handler that ignores the payload may leave them out.
+pub(crate) fn check_sg013(ir: &Ir) -> Vec<Diagnostic> {
+    let signature = |t: &Transition| -> Vec<(String, String)> {
+        t.event_params
+            .iter()
+            .map(|p| (p.name.value.clone(), p.ty.value.clone()))
+            .collect()
+    };
+    let mut diags = Vec::new();
+    for m in &ir.machines {
+        let mut first: BTreeMap<&str, &Transition> = BTreeMap::new();
+        for nx in m.graph.node_indices() {
+            for t in &m.state(nx).transitions {
+                if t.event_params.is_empty() {
+                    continue;
+                }
+                let original = *first.entry(t.event.value.as_str()).or_insert(t);
+                if signature(original) != signature(t) {
+                    let mut d = error(
+                        ErrorCode::SG013,
+                        format!(
+                            "event `{}` is given different parameters in different handlers",
+                            t.event.value
+                        ),
+                        &t.event.span,
+                        "parameters differ here".to_string(),
+                    );
+                    d.labels.push(Label {
+                        style: LabelStyle::Secondary,
+                        span: original.event.span.clone(),
+                        message: "first used with these parameters".to_string(),
+                    });
+                    diags.push(d);
+                }
+            }
         }
     }
     diags

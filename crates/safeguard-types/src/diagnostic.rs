@@ -1,7 +1,7 @@
 //! Diagnostic data types.
 //!
 //! The verifier produces a flat `Vec<Diagnostic>`. Each diagnostic is
-//! self-contained: it carries its source code (SG001..SG009), severity,
+//! self-contained: it carries its source code (SG001..SG013), severity,
 //! a human-readable message, one or more labeled spans, optional notes,
 //! and — for SG001 only — a [`Suggestion`] with the exact replacement
 //! text a reviewer can paste in.
@@ -14,7 +14,7 @@
 
 use safeguard_parser::Span;
 
-/// The nine static checks Safeguard performs.
+/// The static checks Safeguard performs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ErrorCode {
     /// Completeness — every state must handle every event the machine
@@ -39,6 +39,17 @@ pub enum ErrorCode {
     /// No deadlocks — every state must have a path back to the
     /// initial state.
     SG009,
+    /// Every name used in a guard or action must be declared.
+    SG010,
+    /// Sensors, actuators, machines and the states of a machine must have
+    /// unique names.
+    SG011,
+    /// A handler must not be hidden behind an earlier unconditional handler
+    /// for the same event.
+    SG012,
+    /// Every handler that names an event's parameters must name the same
+    /// ones, with the same types.
+    SG013,
 }
 
 impl ErrorCode {
@@ -54,6 +65,10 @@ impl ErrorCode {
             ErrorCode::SG007 => "SG007",
             ErrorCode::SG008 => "SG008",
             ErrorCode::SG009 => "SG009",
+            ErrorCode::SG010 => "SG010",
+            ErrorCode::SG011 => "SG011",
+            ErrorCode::SG012 => "SG012",
+            ErrorCode::SG013 => "SG013",
         }
     }
 }

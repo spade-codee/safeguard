@@ -9,6 +9,7 @@ error[SG001]: state `Idle` does not handle event `ArriveAtFloor`
    │                 ^^^^ missing `on ArriveAtFloor` handler
    │
    = `ArriveAtFloor` is handled by other states of machine `Elevator`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Idle, then `ArriveAtFloor` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on ArriveAtFloor -> unhandled
@@ -19,6 +20,7 @@ error[SG001]: state `DoorOpening` does not handle event `ArriveAtFloor`
    │         ^^^^^^^^^^^ missing `on ArriveAtFloor` handler
    │
    = `ArriveAtFloor` is handled by other states of machine `Elevator`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Idle --RequestUp--> MovingUp --ArriveAtFloor--> DoorOpening, then `ArriveAtFloor` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on ArriveAtFloor -> unhandled
@@ -29,6 +31,7 @@ error[SG001]: state `DoorOpen` does not handle event `ArriveAtFloor`
    │         ^^^^^^^^ missing `on ArriveAtFloor` handler
    │
    = `ArriveAtFloor` is handled by other states of machine `Elevator`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Idle --RequestUp--> MovingUp --ArriveAtFloor--> DoorOpening --DoorFullyOpen--> DoorOpen, then `ArriveAtFloor` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on ArriveAtFloor -> unhandled
@@ -42,6 +45,7 @@ error[SG009]: deadlock: states `DoorOpen`, `DoorClosing` cannot reach the initia
    │         ----------- also trapped: `DoorClosing`
    │
    = no transition leaves this strongly-connected component, and none of its states can reach `Idle` again
+   = to see it happen: Idle --RequestUp--> MovingUp --ArriveAtFloor--> DoorOpening --DoorFullyOpen--> DoorOpen
 
 error[SG001]: state `DoorClosing` does not handle event `ArriveAtFloor`
    ┌─ elevator_controller.sg:45:9
@@ -50,6 +54,7 @@ error[SG001]: state `DoorClosing` does not handle event `ArriveAtFloor`
    │         ^^^^^^^^^^^ missing `on ArriveAtFloor` handler
    │
    = `ArriveAtFloor` is handled by other states of machine `Elevator`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Idle --RequestUp--> MovingUp --ArriveAtFloor--> DoorOpening --DoorFullyOpen--> DoorOpen --PassengerLoadComplete--> DoorClosing, then `ArriveAtFloor` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on ArriveAtFloor -> unhandled

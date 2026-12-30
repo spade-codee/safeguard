@@ -180,3 +180,42 @@ fn missing_file_produces_io_error_and_non_zero_exit() {
         "expected I/O context line in: {stderr}"
     );
 }
+
+#[test]
+fn simulate_runs_a_scenario() {
+    let out = Command::new(BIN)
+        .arg("simulate")
+        .arg(example("autopilot_lane_change.sg"))
+        .args(["--events", "DriverRequestLaneChange BlinkerTimeout(600)"])
+        .output()
+        .expect("run safeguard simulate");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success());
+    assert!(text.contains("Signalling -> Checking"), "{text}");
+    assert!(text.ends_with("Finished in Checking\n"), "{text}");
+}
+
+#[test]
+fn simulate_strict_fails_when_an_event_is_not_handled() {
+    let run = |extra: &[&str]| {
+        Command::new(BIN)
+            .arg("simulate")
+            .arg(example("rocket_abort_system.sg"))
+            .args(["--events", "StartCountdown Ignite LiftOff AbortCommand"])
+            .args(extra)
+            .output()
+            .expect("run safeguard simulate")
+    };
+    assert!(run(&[]).status.success());
+    assert_eq!(run(&["--strict"]).status.code(), Some(1));
+}
+
+#[test]
+fn piped_output_has_no_colour_codes() {
+    let out = Command::new(BIN)
+        .arg("check")
+        .arg(example("rocket_abort_system.sg"))
+        .output()
+        .expect("run safeguard check");
+    assert!(!out.stderr.contains(&0x1b));
+}

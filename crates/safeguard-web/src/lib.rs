@@ -51,8 +51,9 @@ use tower_http::cors::{Any, CorsLayer};
 use safeguard_codegen_c::{render as render_c, CFiles};
 use safeguard_codegen_dot::render as render_dot;
 use safeguard_codegen_tlaplus::render as render_tla;
-use safeguard_ir::Ir;
+use safeguard_ir::{HandlerOrigin, Ir, TransitionTargetRef};
 use safeguard_parser::{parse, ParseError};
+use safeguard_sim::{event_params, Command, Outcome, SimError, Simulator};
 use safeguard_types::{
     has_errors, render as render_diags_plain, verify, Diagnostic, ErrorCode, LabelStyle, Severity,
 };
@@ -66,6 +67,8 @@ const INDEX_HTML: &str = include_str!("static/index.html");
 const STYLE_CSS: &str = include_str!("static/style.css");
 /// Dashboard JavaScript. Vanilla ES2020, no build step.
 const APP_JS: &str = include_str!("static/app.js");
+/// The simulator tab.
+const SIMULATOR_JS: &str = include_str!("static/simulator.js");
 
 /// The four `.sg` examples the CLI ships with, exposed verbatim through
 /// `GET /api/examples`. `include_str!` resolves at compile time, so the
@@ -119,6 +122,11 @@ pub struct CompileResponse {
     pub diagnostics_text: String,
     /// Structured diagnostic list for the textarea highlighter.
     pub diagnostics: Vec<JsonDiagnostic>,
+    /// The machines, for drawing and simulating. Present whenever the
+    /// program parses, so a broken design can still be explored.
+    pub machines: Vec<JsonMachine>,
+    /// Sensor names and types.
+    pub sensors: Vec<JsonParam>,
     /// Generated artefacts. `None` if any diagnostic of severity
     /// `Error` was produced — partial-output is a footgun for a
     /// downstream firmware integrator.
@@ -131,7 +139,7 @@ pub struct CompileResponse {
 pub struct JsonDiagnostic {
     /// `"error"` or `"warning"`.
     pub severity: &'static str,
-    /// Five-character code (`SG001`..`SG009`) for verifier diagnostics,
+    /// Five-character code (`SG001`..`SG013`) for verifier diagnostics,
     /// or `"parse"` for parser-stage errors.
     pub code: String,
     /// One-line headline message.
@@ -156,6 +164,103 @@ pub struct Artefacts {
     /// Contents of `Safeguard.dot`.
     pub dot: String,
 }
+
+/// A name with its declared type.
+#[derive(Debug, Serialize)]
+pub struct JsonParam {
+    /// Sensor or parameter name.
+    pub name: String,
+    /// Declared type.
+    pub ty: String,
+}
+
+/// One machine, as the dashboard draws it.
+#[derive(Debug, Serialize)]
+pub struct JsonMachine {
+    /// Machine name.
+    pub name: String,
+    /// State names in source order.
+    pub states: Vec<String>,
+    /// The initial state, if there is one.
+    pub initial: Option<String>,
+    /// Every event with its parameters.
+    pub events: Vec<JsonEvent>,
+    /// Every transition that leads to a state.
+    pub transitions: Vec<JsonTransition>,
+}
+
+/// An event a machine reacts to.
+#[derive(Debug, Serialize)]
+pub struct JsonEvent {
+    /// Event name.
+    pub name: String,
+    /// Its parameters.
+    pub params: Vec<JsonParam>,
+}
+
+/// One arrow in the diagram.
+#[derive(Debug, Serialize)]
+pub struct JsonTransition {
+    /// Source state.
+    pub from: String,
+    /// Target state.
+    pub to: String,
+    /// Event name.
+    pub event: String,
+    /// Whether it comes from the `global` block.
+    pub global: bool,
+}
+
+/// POST body for `/api/simulate`.
+#[derive(Debug, Deserialize)]
+pub struct SimulateRequest {
+    /// Raw `.sg` source.
+    pub source: String,
+    /// Machine to run. Defaults to the first.
+    pub machine: Option<String>,
+    /// The whole scenario so far, in `safeguard simulate --events` syntax.
+    /// The server keeps no session: it replays from the start each time.
+    #[serde(default)]
+    pub script: String,
+}
+
+/// Response for `/api/simulate`.
+#[derive(Debug, Serialize)]
+pub struct SimulateResponse {
+    /// Current state.
+    pub state: String,
+    /// Actuator calls made on start-up.
+    pub initial_calls: Vec<String>,
+    /// One entry per event delivered.
+    pub steps: Vec<JsonStep>,
+    /// `requires` clauses the sensors currently break.
+    pub broken_requirements: Vec<String>,
+}
+
+/// One simulated event.
+#[derive(Debug, Serialize)]
+pub struct JsonStep {
+    /// Event name.
+    pub event: String,
+    /// State before.
+    pub from: String,
+    /// State after.
+    pub to: String,
+    /// `"moved"`, `"ignored"`, `"guards_failed"` or `"no_handler"`.
+    pub outcome: &'static str,
+    /// Actuator calls, in order.
+    pub calls: Vec<String>,
+}
+
+/// Body of a 422 from `/api/simulate`.
+#[derive(Debug, Serialize)]
+pub struct ErrorResponse {
+    /// What went wrong, in plain words.
+    pub error: String,
+}
+
+/// Longest scenario `/api/simulate` replays, in commands.
+const MAX_COMMANDS: usize = 10_000;
 
 /// Response for `GET /api/examples`. A simple wrapper rather than a
 /// bare array so future fields (e.g. a `description`) can be added
@@ -197,9 +302,11 @@ pub fn app() -> Router {
         .route("/", get(serve_index))
         .route("/style.css", get(serve_css))
         .route("/app.js", get(serve_js))
+        .route("/simulator.js", get(serve_simulator_js))
         .route("/api/health", get(health))
         .route("/api/examples", get(examples))
         .route("/api/compile", post(compile_handler))
+        .route("/api/simulate", post(simulate_handler))
         .with_state(shared)
         .layer(cors)
 }
@@ -225,7 +332,11 @@ async fn serve_js() -> Response {
     static_response(APP_JS, "application/javascript; charset=utf-8")
 }
 
-/// Common construction for the three static handlers: 200 OK, the
+async fn serve_simulator_js() -> Response {
+    static_response(SIMULATOR_JS, "application/javascript; charset=utf-8")
+}
+
+/// Common construction for the static handlers: 200 OK, the
 /// embedded body, an explicit `Content-Type`, and a long browser cache
 /// header (since the assets change only when the binary is rebuilt).
 fn static_response(body: &'static str, content_type: &'static str) -> Response {
@@ -263,6 +374,108 @@ async fn compile_handler(
     Json(compile(&req.source))
 }
 
+async fn simulate_handler(Json(req): Json<SimulateRequest>) -> Response {
+    match simulate(&req) {
+        Ok(result) => Json(result).into_response(),
+        Err(error) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(ErrorResponse { error }),
+        )
+            .into_response(),
+    }
+}
+
+/// Replay a scenario from the start and describe every step.
+pub fn simulate(req: &SimulateRequest) -> Result<SimulateResponse, String> {
+    let program = parse(&req.source).map_err(|_| "the program does not parse".to_string())?;
+    let ir = Ir::from_program(&program);
+    let text = |e: SimError| e.to_string();
+    let commands = Command::parse_script(&req.script).map_err(text)?;
+    if commands.len() > MAX_COMMANDS {
+        return Err(format!(
+            "a scenario can have at most {MAX_COMMANDS} commands"
+        ));
+    }
+    let mut sim = Simulator::new(&ir, req.machine.as_deref()).map_err(text)?;
+    let calls = |calls: &[safeguard_sim::Call]| calls.iter().map(ToString::to_string).collect();
+    let initial_calls = calls(sim.initial_calls());
+    let mut steps = Vec::new();
+    for command in &commands {
+        if let Some(step) = sim.run(command).map_err(text)? {
+            steps.push(JsonStep {
+                calls: calls(&step.calls),
+                event: step.event,
+                from: step.from,
+                to: step.to,
+                outcome: match step.outcome {
+                    Outcome::Moved => "moved",
+                    Outcome::Ignored => "ignored",
+                    Outcome::GuardsFailed => "guards_failed",
+                    Outcome::NoHandler => "no_handler",
+                },
+            });
+        }
+    }
+    Ok(SimulateResponse {
+        state: sim.state().to_string(),
+        initial_calls,
+        steps,
+        broken_requirements: sim.broken_requirements(),
+    })
+}
+
+fn sensors_to_json(ir: &Ir) -> Vec<JsonParam> {
+    ir.sensors
+        .iter()
+        .map(|s| JsonParam {
+            name: s.name.value.clone(),
+            ty: s.ty.value.clone(),
+        })
+        .collect()
+}
+
+fn machines_to_json(ir: &Ir) -> Vec<JsonMachine> {
+    ir.machines
+        .iter()
+        .map(|m| {
+            let name = |ix| m.state(ix).name.value.clone();
+            JsonMachine {
+                name: m.name.value.clone(),
+                states: m.graph.node_indices().map(name).collect(),
+                initial: m.initial.map(name),
+                events: m
+                    .events
+                    .iter()
+                    .map(|event| JsonEvent {
+                        name: event.clone(),
+                        params: event_params(m, event)
+                            .iter()
+                            .map(|p| JsonParam {
+                                name: p.name.value.clone(),
+                                ty: p.ty.value.clone(),
+                            })
+                            .collect(),
+                    })
+                    .collect(),
+                transitions: m
+                    .graph
+                    .node_indices()
+                    .flat_map(|ix| m.state(ix).transitions.iter().map(move |t| (ix, t)))
+                    .filter_map(|(ix, t)| match t.target {
+                        TransitionTargetRef::State(to) => Some(JsonTransition {
+                            from: name(ix),
+                            to: name(to),
+                            event: t.event.value.clone(),
+                            global: t.origin == HandlerOrigin::Global,
+                        }),
+                        _ => None,
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
 // ─── The pipeline ────────────────────────────────────────────────────
 
 /// Run the full Safeguard pipeline on a source string and return a
@@ -284,7 +497,7 @@ pub fn compile(source: &str) -> CompileResponse {
     let diags = verify(&ir);
 
     if has_errors(&diags) {
-        return verify_failed(source, &diags);
+        return verify_failed(source, &ir, &diags);
     }
 
     let CFiles {
@@ -300,6 +513,8 @@ pub fn compile(source: &str) -> CompileResponse {
         error_count: 0,
         diagnostics_text: render_diags_plain(&diags, "input.sg", source),
         diagnostics: diags.iter().map(verifier_to_json).collect(),
+        machines: machines_to_json(&ir),
+        sensors: sensors_to_json(&ir),
         artefacts: Some(Artefacts {
             c_header: header,
             c_source: c_src,
@@ -316,11 +531,13 @@ fn parse_failed(source: &str, errs: &[ParseError]) -> CompileResponse {
         error_count: errs.len(),
         diagnostics_text: render_parse_errors(source, errs),
         diagnostics: errs.iter().map(parse_to_json).collect(),
+        machines: vec![],
+        sensors: vec![],
         artefacts: None,
     }
 }
 
-fn verify_failed(source: &str, diags: &[Diagnostic]) -> CompileResponse {
+fn verify_failed(source: &str, ir: &Ir, diags: &[Diagnostic]) -> CompileResponse {
     let n = diags
         .iter()
         .filter(|d| matches!(d.severity, Severity::Error))
@@ -331,6 +548,8 @@ fn verify_failed(source: &str, diags: &[Diagnostic]) -> CompileResponse {
         error_count: n,
         diagnostics_text: render_diags_plain(diags, "input.sg", source),
         diagnostics: diags.iter().map(verifier_to_json).collect(),
+        machines: machines_to_json(ir),
+        sensors: sensors_to_json(ir),
         artefacts: None,
     }
 }

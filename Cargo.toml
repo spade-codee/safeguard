@@ -10,6 +10,7 @@ members = [
     "crates/safeguard-codegen-c",
     "crates/safeguard-codegen-tlaplus",
     "crates/safeguard-codegen-dot",
+    "crates/safeguard-sim",
     "crates/safeguard-cli",
     "crates/safeguard-web",
     "crates/safeguard-tests",
@@ -25,7 +26,7 @@ rust-version = "1.74"
 authors = ["Safeguard Project"]
 license = "MIT OR Apache-2.0"
 description = "A safety-critical finite state machine language with static verification"
-repository = "https://github.com/safeguard-lang/safeguard"
+repository = "https://github.com/spade-codee/safeguard"
 readme = "README.md"
 
 # Centralised dependency versions. Pinned major versions so a CI build six
@@ -39,6 +40,7 @@ safeguard-lexer            = { path = "crates/safeguard-lexer",            versi
 safeguard-parser           = { path = "crates/safeguard-parser",           version = "1.0.0" }
 safeguard-ir               = { path = "crates/safeguard-ir",               version = "1.0.0" }
 safeguard-types            = { path = "crates/safeguard-types",            version = "1.0.0" }
+safeguard-sim              = { path = "crates/safeguard-sim",              version = "1.0.0" }
 safeguard-codegen-c        = { path = "crates/safeguard-codegen-c",        version = "1.0.0" }
 safeguard-codegen-tlaplus  = { path = "crates/safeguard-codegen-tlaplus",  version = "1.0.0" }
 safeguard-codegen-dot      = { path = "crates/safeguard-codegen-dot",      version = "1.0.0" }

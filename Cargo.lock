@@ -801,6 +801,7 @@ dependencies = [
  "safeguard-ir",
  "safeguard-lexer",
  "safeguard-parser",
+ "safeguard-sim",
  "safeguard-types",
  "thiserror",
 ]
@@ -859,6 +860,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "safeguard-sim"
+version = "1.0.0"
+dependencies = [
+ "petgraph",
+ "safeguard-ir",
+ "safeguard-parser",
+ "thiserror",
+]
+
+[[package]]
 name = "safeguard-tests"
 version = "1.0.0"
 dependencies = [
@@ -868,6 +879,7 @@ dependencies = [
  "safeguard-codegen-tlaplus",
  "safeguard-ir",
  "safeguard-parser",
+ "safeguard-sim",
  "safeguard-types",
 ]
 
@@ -898,6 +910,7 @@ dependencies = [
  "safeguard-ir",
  "safeguard-lexer",
  "safeguard-parser",
+ "safeguard-sim",
  "safeguard-types",
  "serde",
  "serde_json",

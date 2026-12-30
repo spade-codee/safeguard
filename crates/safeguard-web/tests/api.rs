@@ -55,6 +55,7 @@ async fn serves_css_and_js() {
     for (path, ct_prefix) in &[
         ("/style.css", "text/css"),
         ("/app.js", "application/javascript"),
+        ("/simulator.js", "application/javascript"),
     ] {
         let req = Request::builder().uri(*path).body(Body::empty()).unwrap();
         let (status, _, headers) = send(app(), req).await;
@@ -223,4 +224,42 @@ async fn compile_rejects_non_json_body() {
     // 400/422 for malformed JSON; we accept any 4xx here — the point of
     // the test is that bad input does not get to the compiler.
     assert!(status.is_client_error(), "got {status}");
+}
+
+// ─── Simulator ───────────────────────────────────────────────────────
+
+async fn simulate(example: usize, script: &str) -> (StatusCode, Value) {
+    let body = json!({ "source": BUNDLED_EXAMPLES[example].1, "script": script });
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/simulate")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let (status, body, _) = send(app(), req).await;
+    (status, json_value(&body))
+}
+
+#[tokio::test]
+async fn simulate_replays_a_scenario() {
+    let (status, r) = simulate(1, "DriverRequestLaneChange BlinkerTimeout(300)").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(r["state"], "Signalling");
+    assert_eq!(r["steps"][0]["calls"], json!(["set_blinker(true)"]));
+    assert_eq!(r["steps"][1]["outcome"], "guards_failed");
+}
+
+#[tokio::test]
+async fn simulate_runs_programs_that_fail_verification() {
+    let (status, r) = simulate(2, "StartCountdown Ignite LiftOff AbortCommand").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(r["state"], "Flight");
+    assert_eq!(r["steps"][3]["outcome"], "no_handler");
+}
+
+#[tokio::test]
+async fn simulate_explains_bad_input() {
+    let (status, r) = simulate(0, "Tmier").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r["error"].as_str().unwrap().contains("no event `Tmier`"));
 }

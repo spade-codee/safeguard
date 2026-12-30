@@ -3,7 +3,7 @@ source: crates/safeguard-tests/tests/backends.rs
 expression: source
 ---
 /* SAFEGUARD-GENERATED — DO NOT EDIT.
- * Hand-edit at the .sg source, then re-run `safeguard build`.
+ * Edit the .sg source, then re-run `safeguard compile`.
  */
 
 #include "safeguard_fsm.h"

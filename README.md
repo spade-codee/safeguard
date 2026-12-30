@@ -6,7 +6,7 @@
 
 Safeguard is a compiled, safety-critical finite-state-machine language. You
 describe a system as states, events, transitions, sensors, and actuators in a
-`.sg` file. The compiler statically proves nine correctness properties — and
+`.sg` file. The compiler statically proves thirteen correctness properties — and
 only then emits portable C99, a TLA+ specification ready for TLC, and a
 Graphviz diagram for the design review.
 
@@ -33,6 +33,9 @@ error[SG001]: state `Flight` does not handle event `AbortCommand`
    │
    = `AbortCommand` is handled by other states of machine `RocketAbort`;
      every state must transition on it or mark it `unhandled`
+
+   = to see it happen: Nominal --StartCountdown--> Countdown --Ignite-->
+     Ignition --LiftOff--> Flight, then `AbortCommand` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on AbortCommand -> unhandled
@@ -87,6 +90,24 @@ compiled examples/traffic_light.sg -> out/
   Safeguard.dot        690 B
 ```
 
+Run a machine step by step, before any hardware exists:
+
+```bash
+$ safeguard simulate examples/autopilot_lane_change.sg \
+    --events "DriverRequestLaneChange BlinkerTimeout(300) BlinkerTimeout(600)"
+LaneChange starts in Idle
+  DriverRequestLaneChange      Idle -> Signalling
+      set_blinker(true)
+  BlinkerTimeout               fault: no guard passed in Signalling
+  BlinkerTimeout               Signalling -> Checking
+      set_blinker(false)
+Finished in Checking
+```
+
+(Notes about unmet `requires` clauses are left out here.) Set sensors with
+`speed=80`. Leave out `--events` to type commands, and add `--strict` to fail
+when an event reaches the fault hook, which turns a scenario into a test.
+
 Or pick a single backend:
 
 ```bash
@@ -134,9 +155,9 @@ The full grammar lives in `crates/safeguard-parser`.
 
 ---
 
-## The nine static checks
+## The static checks
 
-The verifier runs all nine on every program and collects every diagnostic it
+The verifier runs all of them on every program and collects every diagnostic it
 finds. None short-circuits the others.
 
 | Code  | Check                                                                 |
@@ -150,6 +171,13 @@ finds. None short-circuits the others.
 | SG007 | Each machine declares **at most one** initial state.                  |
 | SG008 | Actuator call argument count and types match the declaration.         |
 | SG009 | **No deadlocks** — every state has a path back to the initial state.  |
+| SG010 | Every name in a guard or action is declared.                          |
+| SG011 | Sensors, actuators, machines and states have unique names.            |
+| SG012 | No handler is hidden behind an earlier unconditional one.             |
+| SG013 | An event has the same parameters wherever they are named.             |
+
+SG001 and SG009 also print the shortest event sequence that leads to the
+problem.
 
 SG002 and SG009 are graph properties: SG002 is a BFS from the initial node,
 SG009 runs Tarjan's strongly-connected-components on the transition graph and
@@ -176,6 +204,16 @@ extern void safeguard_unhandled_event(
     const char *machine,
     const char *state,
     const char *event);
+```
+
+When a machine's events carry parameters, `dispatch` takes a third argument,
+a union with one struct per event, and `where` clauses on those parameters are
+enforced. An event delivered with `NULL` data goes to the fault hook:
+
+```c
+sg_lane_change_event_data_t data;
+data.blinker_timeout.duration = 600;
+sg_lane_change_dispatch(&ctx, SG_LANE_CHANGE_EVENT_BLINKER_TIMEOUT, &data);
 ```
 
 A program with zero actuators (`traffic_light.sg`) emits no actuator-extern
@@ -234,7 +272,7 @@ edges so they are visibly distinct from local transitions on a printed page.
        ├────────────────────────────────────────────┐
        ▼                                            ▼
 ┌──────────────────┐                       ┌───────────────────────┐
-│ safeguard-types  │  the nine static     │  safeguard-codegen-*  │
+│ safeguard-types  │  the static         │  safeguard-codegen-*  │
 │   (verifier)     │  checks; never bails │  (c / tlaplus / dot)  │
 └──────────────────┘  on first error      └───────────────────────┘
        │                                            │
@@ -262,12 +300,13 @@ crates/
 ├── safeguard-lexer            // tokeniser
 ├── safeguard-parser           // parser → spanned AST
 ├── safeguard-ir               // AST → IR; global folding; petgraph
-├── safeguard-types            // the nine static checks
+├── safeguard-types            // the static checks
 ├── safeguard-codegen-c        // C99 emitter
 ├── safeguard-codegen-tlaplus  // TLA+ emitter
 ├── safeguard-codegen-dot      // Graphviz emitter
+├── safeguard-sim              // step-by-step simulator
 ├── safeguard-cli              // the `safeguard` binary
-├── safeguard-web              // dashboard (placeholder; see Status)
+├── safeguard-web              // dashboard with a live simulator
 └── safeguard-tests            // workspace-level integration + snapshots
 examples/
 ├── traffic_light.sg           // clean, hello-world
@@ -323,7 +362,13 @@ accepted (`cargo insta review`). The output is the contract.
   # safeguard-web listening on http://127.0.0.1:8080
   ```
 
-  Endpoints: `GET /` (HTML dashboard), `GET /api/health`,
+  The **Simulate** tab draws the machine and lets you send events, change
+  sensors, undo, and watch it move. It works on programs that fail
+  verification too, so you can watch the rocket get stuck.
+
+  ![The rocket example stuck in Flight, with AbortCommand unhandled](docs/simulator.png)
+
+  Endpoints: `GET /` (HTML dashboard), `POST /api/simulate`, `GET /api/health`,
   `GET /api/examples` (the same four `.sg` files bundled with the CLI),
   `POST /api/compile` (JSON in, JSON out — diagnostics text plus
   structured spans plus the four generated artefacts when the build is

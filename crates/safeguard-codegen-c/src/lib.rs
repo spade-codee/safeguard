@@ -38,14 +38,17 @@
 //! generator emits a banner comment in the header reminding the
 //! integrator of this contract.
 //!
-//! ## v1 limitations
+//! ## Event parameters
 //!
-//! - **Event parameters are not in the dispatch signature.** A handler
-//!   like `on BlinkerTimeout(duration: duration_ms where duration >=
-//!   500)` is compiled to a transition that fires unconditionally on
-//!   the BlinkerTimeout event; the `where` clause is dropped with a
-//!   comment, and the firmware is expected to validate duration before
-//!   delivering the event. A future v2 will add a tagged-union payload.
+//! A machine whose events carry parameters gets one more dispatch
+//! argument, `const sg_<machine>_event_data_t *data`: a union with one
+//! struct per event. `where` clauses on parameters are compiled into the
+//! guard. Delivering such an event without its data (`NULL`) never fires
+//! the transition; it goes to the fault hook. Machines without event
+//! parameters keep the two-argument dispatch.
+//!
+//! ## Limitations
+//!
 //! - **`requires` clauses are not emitted as runtime checks.** They
 //!   are static preconditions; the verifier (SG004) proves them at
 //!   compile time. Firmware that wants belt-and-suspenders runtime
@@ -138,6 +141,7 @@ impl<'a> Emitter<'a> {
         let _ = writeln!(out, "#define SAFEGUARD_FSM_H");
         let _ = writeln!(out);
         let _ = writeln!(out, "#include <stdbool.h>");
+        let _ = writeln!(out, "#include <stddef.h>");
         let _ = writeln!(out, "#include <stdint.h>");
         let _ = writeln!(out);
         let _ = writeln!(
@@ -239,7 +243,7 @@ impl<'a> Emitter<'a> {
                 let _ = writeln!(out, "    ctx->state = SG_{m_uc}_STATE_{state_uc};");
                 if !s.entry_actions.is_empty() {
                     let _ = writeln!(out, "    /* Entry actions of initial state */");
-                    self.emit_actions(out, &s.entry_actions, "    ");
+                    self.emit_actions(out, &s.entry_actions, &Params::new(), "    ");
                 }
             }
         }
@@ -249,9 +253,10 @@ impl<'a> Emitter<'a> {
 
     fn emit_dispatch(&self, out: &mut String, m: &Machine, m_lc: &str) {
         let ctx = MachineCtx::new(m);
+        let data = data_param(m, m_lc);
         let _ = writeln!(
             out,
-            "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event) {{",
+            "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event{data}) {{",
         );
         if m.graph.node_count() == 0 {
             let _ = writeln!(out, "    (void)ctx; (void)event;");
@@ -335,29 +340,19 @@ impl<'a> Emitter<'a> {
         let MachineCtx { m_lc, mname, .. } = ctx;
         let sname = source.name.value.as_str();
         let indent = "                    ";
-        let all_unguarded = group.iter().all(|t| t.guard.is_none());
+        let conditions: Vec<Option<String>> = group.iter().map(|t| self.condition(t)).collect();
         // Single unguarded handler is the common path; emit it
         // unconditionally, no `if (true)` cruft.
-        if group.len() == 1 && all_unguarded {
+        if group.len() == 1 && conditions[0].is_none() {
             self.emit_transition_body(out, ctx, source, group[0], indent);
             let _ = writeln!(out, "{indent}return;");
             return;
         }
-        let mut first = true;
-        for t in group {
-            let cond = match &t.guard {
-                Some(g) => self.render_guard(g, t).unwrap_or_else(|| {
-                    // Guard refers to an event parameter (or other
-                    // unsupported binding). v1 limitation: assume the
-                    // firmware validated it before delivering the
-                    // event. Emit `true` with a breadcrumb.
-                    "/* guard depends on event parameter — assumed valid */ true".to_string()
-                }),
-                None => "true".to_string(),
-            };
-            let keyword = if first { "if" } else { "else if" };
-            first = false;
-            let _ = writeln!(out, "{indent}{keyword} ({cond}) {{");
+        let mut keyword = "if";
+        for (t, condition) in group.iter().zip(&conditions) {
+            let condition = condition.as_deref().unwrap_or("true");
+            let _ = writeln!(out, "{indent}{keyword} ({condition}) {{");
+            keyword = "else if";
             let inner = "                        ";
             self.emit_transition_body(out, ctx, source, t, inner);
             let _ = writeln!(out, "{inner}return;");
@@ -365,10 +360,24 @@ impl<'a> Emitter<'a> {
         }
         // If every variant was guarded, falling out of the chain means
         // none matched; route through the fault hook.
-        if !all_unguarded {
+        if conditions.iter().all(Option::is_some) {
             let _ = writeln!(out, "{indent}safeguard_unhandled_event(\"{mname}\", \"{sname}\", sg_{m_lc}_event_name(event));");
             let _ = writeln!(out, "{indent}return;");
         }
+    }
+
+    /// The C condition for a transition, or `None` if it always fires:
+    /// its data is present, every parameter's `where` holds, and so does
+    /// the handler's own guard.
+    fn condition(&self, t: &Transition) -> Option<String> {
+        let params = param_exprs(t);
+        let mut parts = Vec::new();
+        if !t.event_params.is_empty() {
+            parts.push("data != NULL".to_string());
+        }
+        let guards = t.event_params.iter().filter_map(|p| p.guard.as_ref());
+        parts.extend(guards.chain(&t.guard).map(|g| self.render_expr(g, &params)));
+        (!parts.is_empty()).then(|| parts.join(" && "))
     }
 
     /// Emit the body of a single transition: exit actions, transition
@@ -384,12 +393,6 @@ impl<'a> Emitter<'a> {
         indent: &str,
     ) {
         let MachineCtx { m, m_uc, mname, .. } = ctx;
-        if !t.event_params.is_empty() {
-            let _ = writeln!(
-                out,
-                "{indent}/* event parameters: not yet plumbed into dispatch (v1 limitation) */"
-            );
-        }
         if matches!(t.origin, HandlerOrigin::Global) {
             let _ = writeln!(out, "{indent}/* inherited from global block */");
         }
@@ -401,16 +404,16 @@ impl<'a> Emitter<'a> {
                 // Exit actions of the source state — even for a
                 // self-transition (UML "external transition" semantics).
                 if !source.exit_actions.is_empty() {
-                    self.emit_actions(out, &source.exit_actions, indent);
+                    self.emit_actions(out, &source.exit_actions, &Params::new(), indent);
                 }
                 if !t.actions.is_empty() {
-                    self.emit_actions(out, &t.actions, indent);
+                    self.emit_actions(out, &t.actions, &param_exprs(t), indent);
                 }
                 let _ = writeln!(out, "{indent}ctx->state = SG_{m_uc}_STATE_{target_uc};");
                 // Entry actions of the target state.
                 let entry = &m.state(*target_ix).entry_actions;
                 if !entry.is_empty() {
-                    self.emit_actions(out, entry, indent);
+                    self.emit_actions(out, entry, &Params::new(), indent);
                 }
             }
             TransitionTargetRef::Unhandled(_) => {
@@ -433,69 +436,50 @@ impl<'a> Emitter<'a> {
         }
     }
 
-    fn emit_actions(&self, out: &mut String, actions: &[ActionStmt], indent: &str) {
+    fn emit_actions(
+        &self,
+        out: &mut String,
+        actions: &[ActionStmt],
+        params: &Params<'_>,
+        indent: &str,
+    ) {
         for a in actions {
-            let mut line = format!("{indent}{}(", a.actuator.value);
-            for (i, arg) in a.args.iter().enumerate() {
-                if i > 0 {
-                    line.push_str(", ");
-                }
-                line.push_str(&self.render_expr(arg).unwrap_or_else(|| "0".to_string()));
-            }
-            line.push_str(");");
-            let _ = writeln!(out, "{line}");
+            let args: Vec<String> = a.args.iter().map(|e| self.render_expr(e, params)).collect();
+            let _ = writeln!(out, "{indent}{}({});", a.actuator.value, args.join(", "));
         }
     }
 
     // ─── Expression rendering ─────────────────────────────────────────
 
-    /// Render a top-level guard expression. Returns `None` if the
-    /// expression references an event parameter that we cannot encode
-    /// in v1 — the caller substitutes a `true` placeholder with a note.
-    fn render_guard(&self, e: &Expr, t: &Transition) -> Option<String> {
-        let param_names: Vec<&str> = t
-            .event_params
-            .iter()
-            .map(|p| p.name.value.as_str())
-            .collect();
-        self.render_expr_with_params(e, &param_names)
-    }
-
-    /// Render an arbitrary expression in an action argument position.
-    /// Unlike guards, there are no in-scope event parameters here, so
-    /// any unresolved ident is left as-is — the C compiler will catch
-    /// it.
-    fn render_expr(&self, e: &Expr) -> Option<String> {
-        self.render_expr_with_params(e, &[])
-    }
-
-    fn render_expr_with_params(&self, e: &Expr, params: &[&str]) -> Option<String> {
+    /// Render a guard or action argument. `params` holds the event
+    /// parameters in scope, which take precedence over sensors. A name that
+    /// is neither was already rejected by SG010.
+    fn render_expr(&self, e: &Expr, params: &Params<'_>) -> String {
         match e {
-            Expr::Lit(lit) => Some(match &lit.value {
+            Expr::Lit(lit) => match &lit.value {
                 Lit::Bool(b) => b.to_string(),
                 Lit::Int(i) => i.to_string(),
                 Lit::Float(f) => format!("{f:?}"),
                 Lit::Str(s) => format!("\"{}\"", c_string_escape(s)),
-            }),
+            },
             Expr::Ident(name) => {
                 let n = name.value.as_str();
-                if self.sensor_types.contains_key(n) {
-                    Some(format!("sg_sensor_{n}()"))
-                } else if params.contains(&n) {
-                    None
+                if let Some(expr) = params.get(n) {
+                    expr.clone()
+                } else if self.sensor_types.contains_key(n) {
+                    format!("sg_sensor_{n}()")
                 } else {
-                    Some(n.to_string())
+                    n.to_string()
                 }
             }
-            Expr::Unary { op, expr, .. } => {
-                let inner = self.render_expr_with_params(expr, params)?;
-                Some(match op {
-                    UnaryOp::Not => format!("!({inner})"),
-                })
-            }
+            Expr::Unary {
+                op: UnaryOp::Not,
+                expr,
+                ..
+            } => format!("!({})", self.render_expr(expr, params)),
             Expr::Binary { op, lhs, rhs, .. } => {
-                let l = self.render_expr_with_params(lhs, params)?;
-                let r = self.render_expr_with_params(rhs, params)?;
+                let l = self.render_expr(lhs, params);
+                let r = self.render_expr(rhs, params);
                 let sym = match op {
                     BinaryOp::And => "&&",
                     BinaryOp::Or => "||",
@@ -506,9 +490,46 @@ impl<'a> Emitter<'a> {
                     BinaryOp::Gt => ">",
                     BinaryOp::Ge => ">=",
                 };
-                Some(format!("({l} {sym} {r})"))
+                format!("({l} {sym} {r})")
             }
         }
+    }
+}
+
+/// Event parameters in scope, by name, with the C expression that reads each.
+type Params<'a> = BTreeMap<&'a str, String>;
+
+fn param_exprs(t: &Transition) -> Params<'_> {
+    let event = pascal_to_snake(&t.event.value);
+    t.event_params
+        .iter()
+        .map(|p| {
+            let name = p.name.value.as_str();
+            (name, format!("data->{event}.{name}"))
+        })
+        .collect()
+}
+
+/// Every event that carries parameters, with one handler that names them.
+/// SG013 guarantees all handlers agree.
+fn events_with_params(m: &Machine) -> BTreeMap<&str, &Transition> {
+    let mut events = BTreeMap::new();
+    for nx in m.graph.node_indices() {
+        for t in &m.state(nx).transitions {
+            if !t.event_params.is_empty() {
+                events.entry(t.event.value.as_str()).or_insert(t);
+            }
+        }
+    }
+    events
+}
+
+/// The extra dispatch parameter, for machines that need one.
+fn data_param(m: &Machine, m_lc: &str) -> String {
+    if events_with_params(m).is_empty() {
+        String::new()
+    } else {
+        format!(", const sg_{m_lc}_event_data_t *data")
     }
 }
 
@@ -518,7 +539,7 @@ fn emit_file_banner(out: &mut String) {
     let _ = writeln!(out, "/* SAFEGUARD-GENERATED — DO NOT EDIT.");
     let _ = writeln!(
         out,
-        " * Hand-edit at the .sg source, then re-run `safeguard build`."
+        " * Edit the .sg source, then re-run `safeguard compile`."
     );
     let _ = writeln!(out, " */");
     let _ = writeln!(out);
@@ -645,10 +666,28 @@ fn emit_machine_header(out: &mut String, m: &Machine) {
     let _ = writeln!(out, "}} sg_{m_lc}_context_t;");
     let _ = writeln!(out);
 
+    let with_params = events_with_params(m);
+    if !with_params.is_empty() {
+        let _ = writeln!(
+            out,
+            "/* Event data. Fill in the member named after the event. */"
+        );
+        let _ = writeln!(out, "typedef union {{");
+        for (event, t) in &with_params {
+            let _ = writeln!(out, "    struct {{");
+            for p in &t.event_params {
+                let _ = writeln!(out, "        {} {};", c_type(&p.ty.value), p.name.value);
+            }
+            let _ = writeln!(out, "    }} {};", pascal_to_snake(event));
+        }
+        let _ = writeln!(out, "}} sg_{m_lc}_event_data_t;");
+        let _ = writeln!(out);
+    }
+    let data = data_param(m, &m_lc);
     let _ = writeln!(out, "void sg_{m_lc}_init(sg_{m_lc}_context_t *ctx);");
     let _ = writeln!(
         out,
-        "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event);"
+        "void sg_{m_lc}_dispatch(sg_{m_lc}_context_t *ctx, sg_{m_lc}_event_t event{data});"
     );
     let _ = writeln!(out);
 }

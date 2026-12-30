@@ -9,6 +9,7 @@ error[SG001]: state `Flight` does not handle event `AbortCommand`
    │         ^^^^^^ missing `on AbortCommand` handler
    │
    = `AbortCommand` is handled by other states of machine `RocketAbort`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Nominal --StartCountdown--> Countdown --Ignite--> Ignition --LiftOff--> Flight, then `AbortCommand` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on AbortCommand -> unhandled
@@ -19,6 +20,7 @@ error[SG009]: deadlock: state `Flight` cannot reach the initial state `Nominal`
    │         ^^^^^^ no transition from this state leads back to `Nominal`
    │
    = no transition leaves this strongly-connected component, and none of its states can reach `Nominal` again
+   = to see it happen: Nominal --StartCountdown--> Countdown --Ignite--> Ignition --LiftOff--> Flight
 
 error[SG001]: state `SafeAbort` does not handle event `AbortCommand`
    ┌─ rocket_abort_system.sg:57:9
@@ -27,6 +29,7 @@ error[SG001]: state `SafeAbort` does not handle event `AbortCommand`
    │         ^^^^^^^^^ missing `on AbortCommand` handler
    │
    = `AbortCommand` is handled by other states of machine `RocketAbort`; every state must transition on it or mark it `unhandled`
+   = to see it happen: Nominal --AbortCommand--> SafeAbort, then `AbortCommand` has no handler
 
   help: add an explicit handler to acknowledge this event is intentional
        + on AbortCommand -> unhandled

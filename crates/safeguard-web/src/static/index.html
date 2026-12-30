@@ -39,6 +39,7 @@
 
     <section class="pane pane-output" aria-label="Output">
       <nav class="tabs" role="tablist">
+        <button class="tab" data-tab="simulate" role="tab">▶ Simulate</button>
         <button class="tab active" data-tab="diagnostics" role="tab">
           Diagnostics <span class="badge" id="badge-diag">0</span>
         </button>
@@ -48,6 +49,25 @@
         <button class="tab" data-tab="dot"      role="tab">Safeguard.dot</button>
       </nav>
       <div class="panels">
+        <div class="panel sim" data-panel="simulate" id="panel-simulate">
+          <p class="sim-empty" id="sim-empty">Compile a program to run it here.</p>
+          <div class="sim-body" id="sim-body" hidden>
+            <div class="sim-toolbar">
+              <select id="sim-machine" aria-label="Machine"></select>
+              <button type="button" id="sim-undo">Undo</button>
+              <button type="button" id="sim-reset">Reset</button>
+              <button type="button" id="sim-copy">Copy as command</button>
+            </div>
+            <svg id="sim-diagram" role="img" aria-label="State diagram"></svg>
+            <p class="sim-state" aria-live="polite">Now in <strong id="sim-state"></strong>
+              <span id="sim-note"></span></p>
+            <div class="sim-controls">
+              <section><h2>Send an event</h2><div id="sim-events"></div></section>
+              <section id="sim-sensors-section"><h2>Sensors</h2><div id="sim-sensors"></div></section>
+              <section><h2>What happened</h2><ol id="sim-log"></ol></section>
+            </div>
+          </div>
+        </div>
         <pre class="panel active" data-panel="diagnostics" id="panel-diagnostics">Compile a program to see diagnostics here.</pre>
         <pre class="panel" data-panel="c-header"  id="panel-c-header"></pre>
         <pre class="panel" data-panel="c-source"  id="panel-c-source"></pre>
@@ -59,10 +79,11 @@
 
   <footer class="footnote">
     Source / parse / IR / verify / codegen — same pipeline as the
-    <code>safeguard</code> CLI. No code leaves your browser; the binary
-    is the only thing running.
+    <code>safeguard</code> CLI. Your program is sent only to the
+    <code>safeguard-web</code> server you are running.
   </footer>
 
   <script src="/app.js" defer></script>
+  <script src="/simulator.js" defer></script>
 </body>
 </html>
