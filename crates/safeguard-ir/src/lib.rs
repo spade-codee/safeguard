@@ -228,6 +228,40 @@ impl Machine {
         &self.graph[ix]
     }
 
+    /// The shortest event sequence from the initial state to `target`.
+    ///
+    /// Each step is the event and the state it leads to. The path is empty
+    /// when `target` is the initial state, and `None` when there is no
+    /// initial state or `target` cannot be reached. Guards are not
+    /// evaluated, so a step may also need particular sensor values.
+    pub fn path_from_initial(&self, target: NodeIndex) -> Option<Vec<(&str, NodeIndex)>> {
+        let start = self.initial?;
+        let mut came_from: BTreeMap<NodeIndex, (NodeIndex, &str)> = BTreeMap::new();
+        let mut queue = std::collections::VecDeque::from([start]);
+        while let Some(state) = queue.pop_front() {
+            if state == target {
+                let mut path = Vec::new();
+                let mut at = target;
+                while at != start {
+                    let (previous, event) = came_from.get(&at)?;
+                    path.push((*event, at));
+                    at = *previous;
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for t in &self.state(state).transitions {
+                if let TransitionTargetRef::State(next) = t.target {
+                    if next != start && !came_from.contains_key(&next) {
+                        came_from.insert(next, (state, t.event.value.as_str()));
+                        queue.push_back(next);
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// Build a single machine's IR.
     ///
     /// Algorithm:
