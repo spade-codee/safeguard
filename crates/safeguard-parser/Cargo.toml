@@ -10,7 +10,6 @@ repository.workspace  = true
 
 [dependencies]
 safeguard-lexer    = { workspace = true }
-codespan-reporting = { workspace = true }
 thiserror          = { workspace = true }
 
 [dev-dependencies]

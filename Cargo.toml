@@ -22,12 +22,10 @@ members = [
 [workspace.package]
 version = "1.0.0"
 edition = "2021"
-rust-version = "1.74"
+rust-version = "1.85"
 authors = ["Safeguard Project"]
 license = "MIT OR Apache-2.0"
-description = "A safety-critical finite state machine language with static verification"
 repository = "https://github.com/spade-codee/safeguard"
-readme = "README.md"
 
 # Centralised dependency versions. Pinned major versions so a CI build six
 # months from now still produces the same artefacts byte-for-byte modulo

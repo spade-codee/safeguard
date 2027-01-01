@@ -304,7 +304,7 @@ impl<'a> Simulator<'a> {
         let machine = ir
             .machines
             .iter()
-            .find(|m| machine.map_or(true, |name| m.name.value == name))
+            .find(|m| machine.is_none_or(|name| m.name.value == name))
             .ok_or_else(|| SimError::UnknownMachine(wanted.to_string()))?;
         let state = machine
             .initial

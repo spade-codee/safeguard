@@ -209,7 +209,7 @@ fn nearest_state_name(needle: &str, m: &Machine) -> Option<String> {
     let mut best: Option<(usize, String)> = None;
     for name in m.state_index.keys() {
         let d = edit_distance(needle, name);
-        if d <= 2 && best.as_ref().map_or(true, |(b, _)| d < *b) {
+        if d <= 2 && best.as_ref().is_none_or(|(b, _)| d < *b) {
             best = Some((d, name.clone()));
         }
     }
