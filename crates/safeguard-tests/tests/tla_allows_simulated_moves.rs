@@ -1,5 +1,6 @@
 //! Checks the TLA+ output with TLC, the real model checker: the spec must
-//! load, and must allow every move the simulator makes.
+//! load, and must allow every move the simulator makes. Where guards read
+//! only sensors, it must also forbid every move the simulator refuses.
 //!
 //! If the spec forbade a move the machine can make, TLC could call an
 //! unsafe design correct. The simulator is itself tested against the
@@ -18,13 +19,16 @@ use std::fs;
 use std::process::Command as Process;
 
 use common::{ir_of, Random, ALL_EXAMPLES};
-use safeguard_codegen_tlaplus::render;
-use safeguard_ir::Ir;
+use safeguard_codegen_tlaplus::{render, sensor_region};
+use safeguard_ir::{Ir, TransitionTargetRef};
 use safeguard_sim::{event_params, Command, Outcome, Simulator, Value};
 
 /// Every move a random run of each machine makes, as a TLA+ condition:
 /// "in this state, with these sensors, the machine can step to that state".
-fn observed_moves(ir: &Ir, seed: u64) -> BTreeSet<String> {
+///
+/// With `refused`, also the opposite for events whose guard fails. That
+/// needs each event to have one handler with a target state of its own.
+fn observed_moves(ir: &Ir, seed: u64, refused: bool) -> BTreeSet<String> {
     let mut random = Random(seed);
     let mut moves = BTreeSet::new();
     for machine in &ir.machines {
@@ -47,26 +51,51 @@ fn observed_moves(ir: &Ir, seed: u64) -> BTreeSet<String> {
                 .map(|p| (None, random.value(&p.ty.value)))
                 .collect();
             let step = sim
-                .run(&Command::Send { event, args })
+                .run(&Command::Send {
+                    event: event.clone(),
+                    args,
+                })
                 .expect("runs")
                 .expect("is an event");
-            if step.outcome != Outcome::Moved {
-                continue;
-            }
+            let (not, target) = match step.outcome {
+                Outcome::Moved => ("", step.to),
+                Outcome::GuardsFailed if refused => ("~", only_target(ir, &event)),
+                _ => continue,
+            };
             let mut before = format!("{name}_state = \"{}\"", step.from);
             for (sensor, value) in sim.sensors() {
-                if let Value::Bool(on) = value {
-                    let on = if *on { "TRUE" } else { "FALSE" };
-                    write!(before, " /\\ sensor_{sensor} = {on}").unwrap();
+                let value = match value {
+                    Value::Bool(on) => Some(on.to_string().to_uppercase()),
+                    Value::Number(n) => sensor_region(ir, sensor, *n).map(|r| r.to_string()),
+                    Value::Text(_) => None,
+                };
+                if let Some(value) = value {
+                    write!(before, " /\\ sensor_{sensor} = {value}").unwrap();
                 }
             }
             moves.insert(format!(
-                "({before}) => ENABLED ({name}_Next /\\ {name}_state' = \"{}\")",
-                step.to
+                "({before}) => {not}ENABLED ({name}_Next /\\ {name}_state' = \"{target}\")"
             ));
         }
     }
     moves
+}
+
+/// The target of the only handler for `event` in the first machine.
+fn only_target(ir: &Ir, event: &str) -> String {
+    let machine = &ir.machines[0];
+    let mut targets = machine
+        .graph
+        .node_indices()
+        .flat_map(|n| &machine.state(n).transitions)
+        .filter(|t| t.event.value == event)
+        .map(|t| match &t.target {
+            TransitionTargetRef::State(to) => machine.state(*to).name.value.clone(),
+            other => panic!("no target state: {other:?}"),
+        });
+    let target = targets.next().expect("has a handler");
+    assert!(targets.next().is_none(), "{event} has several handlers");
+    target
 }
 
 /// Run TLC on the program's spec. Returns its output if it found a problem.
@@ -109,18 +138,33 @@ fn tlc_jar() -> Option<String> {
     jar
 }
 
-/// A random guard over two bool sensors, a numeric sensor and a parameter.
-fn random_guard(random: &mut Random, depth: usize) -> String {
+/// A random guard over two bool sensors and a number sensor, and over the
+/// event parameter `p` if `parameter` is set.
+fn random_guard(random: &mut Random, depth: usize, parameter: bool) -> String {
+    const PARTS: [&str; 10] = [
+        "a",
+        "b",
+        "level > 50",
+        "level <= 10.5",
+        "level == 20",
+        "50 >= level",
+        "level != 80",
+        "level < 11",
+        "p >= 20",
+        "level > p",
+    ];
     if depth == 0 || random.below(5) == 0 {
-        return ["a", "b", "a", "b", "level > 50", "level <= 10", "p >= 20"][random.below(7)]
-            .to_string();
+        return PARTS[random.below(if parameter { 10 } else { 8 })].to_string();
     }
-    let left = random_guard(random, depth - 1);
+    let left = random_guard(random, depth - 1, parameter);
     match random.below(7) {
         0 | 1 => format!("!({left})"),
         n => {
             let op = ["&&", "&&", "||", "||", "=="][n - 2];
-            format!("({left}) {op} ({})", random_guard(random, depth - 1))
+            format!(
+                "({left}) {op} ({})",
+                random_guard(random, depth - 1, parameter)
+            )
         }
     }
 }
@@ -130,7 +174,7 @@ fn examples_allow_every_simulated_move() {
     let Some(jar) = tlc_jar() else { return };
     for (name, source) in ALL_EXAMPLES {
         let ir = ir_of(source);
-        let moves = observed_moves(&ir, 1);
+        let moves = observed_moves(&ir, 1, false);
         assert!(!moves.is_empty(), "{name}: nothing was tested");
         if let Err(output) = tlc(&jar, name, &ir, &moves) {
             panic!("{name}:\n{output}");
@@ -139,15 +183,17 @@ fn examples_allow_every_simulated_move() {
 }
 
 #[test]
-fn random_guards_allow_every_simulated_move() {
+fn random_guards_match_the_simulator() {
     let Some(jar) = tlc_jar() else { return };
-    for seed in 1..=3 {
+    // Parameters are not in the spec, so guards that read one may be weaker
+    // there. Guards on sensors alone must match exactly.
+    for (seed, parameter) in [(1, true), (2, true), (3, false), (4, false)] {
         let mut random = Random(seed);
         // One target state per guard, so no other handler can stand in for
         // a move that the spec wrongly forbids.
         let (mut handlers, mut targets) = (String::new(), String::new());
         for i in 0..40 {
-            let guard = random_guard(&mut random, 3);
+            let guard = random_guard(&mut random, 3, parameter);
             writeln!(handlers, "    on E{i}(p: count) where {guard} -> T{i}").unwrap();
             writeln!(targets, "  state T{i} {{ on Back -> Start }}").unwrap();
         }
@@ -156,7 +202,7 @@ fn random_guards_allow_every_simulated_move() {
              state_machine M {{\n  initial state Start {{\n{handlers}  }}\n{targets}}}\n"
         );
         let ir = ir_of(&source);
-        let moves = observed_moves(&ir, seed);
+        let moves = observed_moves(&ir, seed, !parameter);
         assert!(moves.len() > 60, "only {} moves were tested", moves.len());
         if let Err(output) = tlc(&jar, &format!("random-{seed}"), &ir, &moves) {
             panic!("seed {seed}:\n{source}\n{output}");

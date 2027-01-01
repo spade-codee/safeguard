@@ -238,7 +238,9 @@ TrafficLight_Red_Timer_0 ==
 
 Guard expressions are translated to TLA+ syntax where they map cleanly
 (`&&` → `/\`, `==` → `=`, `!=` → `#`) and over-approximated to `TRUE`
-otherwise. Over-approximation, not under: a translation that loses precision
+otherwise. A number sensor becomes a small set of regions: with `speed > 5`
+in a guard, `sensor_speed` is 0 below 5, 1 at exactly 5 and 2 above it, and
+the module says so in a comment. Over-approximation, not under: a translation that loses precision
 must never *hide* behaviour from the model checker.
 
 ### `Safeguard.dot` — Graphviz state diagram
