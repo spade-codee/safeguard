@@ -15,7 +15,6 @@ name = "safeguard"
 path = "src/main.rs"
 
 [dependencies]
-safeguard-lexer           = { workspace = true }
 safeguard-parser          = { workspace = true }
 safeguard-ir              = { workspace = true }
 safeguard-types           = { workspace = true }
@@ -28,7 +27,6 @@ clap               = { workspace = true }
 anyhow             = { workspace = true }
 colored            = { workspace = true }
 codespan-reporting = { workspace = true }
-thiserror          = { workspace = true }
 
 [lints]
 workspace = true

@@ -56,7 +56,7 @@ is unacceptable in the workflows this language is built for.
 
 ## Quick start
 
-Build the toolchain (Rust 1.74 or newer):
+Build the toolchain (Rust 1.85 or newer):
 
 ```bash
 cargo build --release

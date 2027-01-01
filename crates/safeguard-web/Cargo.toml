@@ -17,7 +17,6 @@ name = "safeguard-web"
 path = "src/main.rs"
 
 [dependencies]
-safeguard-lexer           = { workspace = true }
 safeguard-parser          = { workspace = true }
 safeguard-ir              = { workspace = true }
 safeguard-types           = { workspace = true }
@@ -29,9 +28,7 @@ safeguard-codegen-dot     = { workspace = true }
 axum               = { workspace = true }
 tokio              = { workspace = true }
 serde              = { workspace = true }
-serde_json         = { workspace = true }
 tower-http         = { workspace = true }
-thiserror          = { workspace = true }
 anyhow             = { workspace = true }
 clap               = { workspace = true }
 codespan-reporting = { workspace = true }
@@ -42,6 +39,7 @@ codespan-reporting = { workspace = true }
 # canonical axum testing pattern.
 tower = { version = "0.4", features = ["util"] }
 http-body-util = "0.1"
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
