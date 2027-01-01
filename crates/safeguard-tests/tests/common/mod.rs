@@ -38,3 +38,26 @@ pub(crate) const ALL_EXAMPLES: &[(&str, &str)] = &[
     ("rocket_abort_system", ROCKET_ABORT_SYSTEM),
     ("elevator_controller", ELEVATOR_CONTROLLER),
 ];
+
+/// Small deterministic generator, so a failure is reproducible.
+pub(crate) struct Random(pub(crate) u64);
+
+impl Random {
+    /// A number from 0 up to, but not including, `n`.
+    pub(crate) fn below(&mut self, n: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((self.0 >> 33) as usize) % n
+    }
+
+    /// A random sensor or parameter value of type `ty`, as source text.
+    pub(crate) fn value(&mut self, ty: &str) -> String {
+        if ty == "bool" {
+            ["true", "false"][self.below(2)].to_string()
+        } else {
+            [0, 5, 10, 11, 20, 49, 50, 80, 499, 500, 600][self.below(11)].to_string()
+        }
+    }
+}

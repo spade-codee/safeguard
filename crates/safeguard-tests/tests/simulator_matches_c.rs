@@ -13,7 +13,7 @@ use std::fmt::Write;
 use std::fs;
 use std::process::Command as Process;
 
-use common::ir_of;
+use common::{ir_of, Random};
 use safeguard_codegen_c::{render, CFiles};
 use safeguard_ir::Ir;
 use safeguard_sim::{event_params, Command, Simulator, Value};
@@ -49,27 +49,6 @@ state_machine Tricky {
   global { on Reset -> Idle }
 }
 "#;
-
-/// Small deterministic generator, so a failure is reproducible.
-struct Random(u64);
-
-impl Random {
-    fn below(&mut self, n: usize) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        ((self.0 >> 33) as usize) % n
-    }
-
-    fn value(&mut self, ty: &str) -> String {
-        if ty == "bool" {
-            ["true", "false"][self.below(2)].to_string()
-        } else {
-            [0, 5, 10, 11, 20, 49, 50, 80, 499, 500, 600][self.below(11)].to_string()
-        }
-    }
-}
 
 fn c_value(v: &Value) -> String {
     match v {

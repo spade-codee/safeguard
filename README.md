@@ -326,6 +326,9 @@ cargo build --release
 # Run all tests (parser, IR, verifier, three codegens, CLI, pipeline).
 cargo test --workspace
 
+# Also check the TLA+ output with TLC (needs Java and tla2tools.jar).
+SAFEGUARD_TLC_JAR=/path/to/tla2tools.jar cargo test -p safeguard-tests
+
 # Reproduce the CI lint gate exactly.
 cargo clippy --workspace --all-targets -- -D warnings
 ```
