@@ -115,6 +115,9 @@ fn tlc(jar: &str, name: &str, ir: &Ir, moves: &BTreeSet<String>) -> Result<(), S
     )
     .unwrap();
     let ran = Process::new("java")
+        // TLC unpacks its standard modules into the temp directory and deletes
+        // them afterwards, so runs that share one break each other.
+        .arg(format!("-Djava.io.tmpdir={}", dir.display()))
         .args(["-XX:+UseParallelGC", "-cp", jar, "tlc2.TLC"])
         .args(["-config", "Safeguard.cfg", "Safeguard.tla"])
         .current_dir(&dir)
