@@ -1,0 +1,3 @@
+# Same bytes on every platform: examples are embedded and output is compared.
+* text=auto eol=lf
+*.png binary
