@@ -56,13 +56,19 @@ is unacceptable in the workflows this language is built for.
 
 ## Quick start
 
-Build the toolchain (Rust 1.85 or newer):
+Download Safeguard for Windows, macOS or Linux from the
+[releases page](https://github.com/spade-codee/safeguard/releases), unpack it,
+and run `safeguard` from that folder. The programs are not code-signed, so
+Windows or macOS may ask you to confirm the first time.
+
+Or build it yourself (Rust 1.85 or newer):
 
 ```bash
 cargo build --release
 ```
 
-The compiler binary is `./target/release/safeguard`.
+That puts the compiler at `./target/release/safeguard`. See
+[CHANGELOG.md](CHANGELOG.md) for what changed between versions.
 
 Verify a clean program:
 

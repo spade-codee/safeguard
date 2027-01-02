@@ -698,7 +698,7 @@ checksum = "a0b8895c1ea5a2cc23198273983716ed391a85079b6e38dc29fcbe4a9e4afe94"
 
 [[package]]
 name = "safeguard-cli"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-codegen-c"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "petgraph",
  "safeguard-ir",
@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-codegen-dot"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "safeguard-ir",
  "safeguard-parser",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-codegen-tlaplus"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "safeguard-ir",
  "safeguard-parser",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-ir"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "petgraph",
  "safeguard-parser",
@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-lexer"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "logos",
  "thiserror",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-parser"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "insta",
  "safeguard-lexer",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-sim"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "petgraph",
  "safeguard-ir",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-tests"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "insta",
  "safeguard-codegen-c",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-types"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "codespan-reporting",
  "petgraph",
@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "safeguard-web"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "axum",
